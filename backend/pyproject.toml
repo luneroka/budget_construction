@@ -12,9 +12,9 @@ dependencies = [
     "greenlet>=3.5.6",
     "pydantic-settings>=2.16.3",
     "sqlalchemy>=2.1.9",
-    "httpx>=0.24.0",
-    "boto3>=1.44.9",
-    "sentry-sdk>=2.75.0",
+    "httpx>=0.29.0",
+    "boto3>=1.44.13",
+    "sentry-sdk>=3.0.1",
     "slowapi>=0.1.10",
     "pyjwt>=2.15.1",
 ]
@@ -66,7 +66,7 @@ prepend_sys_path = [
 [dependency-groups]
 dev = [
     "black>=26.10.1",
-    "boto3-stubs[s3]>=1.44.9",
+    "boto3-stubs[s3]>=1.44.13",
     "faker>=40.63.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
