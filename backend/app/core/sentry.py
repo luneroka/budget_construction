@@ -43,7 +43,9 @@ def init_sentry() -> None:
         # capture, to keep this opt-in and specific. sentry-sdk 3 replaced
         # send_default_pii=False with data_collection, whose defaults
         # collect more; each key below is pinned to what 2.x sent with
-        # send_default_pii=False, or to less.
+        # send_default_pii=False, or to less. 3.x also dropped 2.x's event
+        # scrubber for log-record extras and breadcrumb data, which
+        # data_collection does not cover; the app sets neither.
         data_collection={
             # No automatic user data (IP address and the like).
             'user_info': False,
@@ -63,12 +65,26 @@ def init_sentry() -> None:
             },
             # 2.x scrubbed password/token keys out of request bodies; 3.x
             # has no scrubber and would send bodies as they are (a login
-            # or password change that fails with a 500, a reset link in
-            # the Resend call). No bodies at all.
+            # or password change that fails with a 500, the body of the
+            # outgoing Resend call). No bodies at all.
             'http_bodies': [],
             # Local variables stay, as in 2.x, but filtered by name: 3.x
-            # no longer scrubs them unless a denylist mode is set.
-            'stack_frame_variables': {'mode': 'denylist'},
+            # no longer scrubs them unless a denylist mode is set. Its
+            # built-in list covers credentials and sessions; the terms add
+            # the names 2.x also scrubbed (cookies, client addresses).
+            # Values nested inside a local (a dict, a model) are not
+            # filtered, in 2.x or 3.x.
+            'stack_frame_variables': {
+                'mode': 'denylist',
+                'terms': [
+                    'cookie',
+                    'forwarded',
+                    'real_ip',
+                    'ip_address',
+                    'remote_addr',
+                    'symfony',
+                ],
+            },
             'database_query_data': False,
             'queues': False,
             'graphql': {'document': False, 'variables': False},

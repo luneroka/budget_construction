@@ -38,7 +38,17 @@ def test_init_sentry_keeps_data_collection_minimal(sentry_initialized: None) -> 
     assert data_collection['user_info'] is False
     assert data_collection['cookies']['mode'] == 'off'
     assert data_collection['http_bodies'] == []
-    assert data_collection['stack_frame_variables'] == {'mode': 'denylist'}
+    assert data_collection['stack_frame_variables'] == {
+        'mode': 'denylist',
+        'terms': [
+            'cookie',
+            'forwarded',
+            'real_ip',
+            'ip_address',
+            'remote_addr',
+            'symfony',
+        ],
+    }
     assert data_collection['database_query_data'] is False
     assert options['attach_stacktrace'] is False
     assert options['traces_sample_rate'] == 0.0
