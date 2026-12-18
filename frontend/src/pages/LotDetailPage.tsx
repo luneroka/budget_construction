@@ -58,7 +58,12 @@ import {
   groupLotTransactionsBySupplier,
   visibleLots,
 } from '@/lib/lots'
-import { lotSupplierFigures, moneyFigures } from '@/lib/supplierStats'
+import {
+  compareSupplierCards,
+  lotSupplierFigures,
+  moneyFigures,
+  plannedShareOfLot,
+} from '@/lib/supplierStats'
 import { lotLabel, transactionDisplayTitle } from '@/lib/transactionWorkspace'
 import { notifyError, notifySuccess } from '@/lib/toasts'
 import { cn } from '@/lib/utils'
@@ -262,13 +267,13 @@ export function LotDetailPage() {
     assignments: supplierLotsQuery.data ?? [],
     supplierNames,
   })
-  // Biggest planned amount first; ties keep the order of the grouping.
+  // Biggest Prévu first, then biggest Facturé; ties keep the grouping order.
   const cards = groupedCards
     .map((card) => ({
       card,
       figures: lotSupplierFigures(lotSummary, card.supplierId),
     }))
-    .sort((left, right) => right.figures.plannedTtc - left.figures.plannedTtc)
+    .sort((left, right) => compareSupplierCards(left.figures, right.figures))
     .map(({ card }) => card)
   const currentLotId = lot.id
 
@@ -395,14 +400,10 @@ export function LotDetailPage() {
               supplierId={card.supplierId}
               supplierName={card.supplierName}
               figures={lotSupplierFigures(lotSummary, card.supplierId)}
-              plannedShare={
-                lotFigures && lotFigures.plannedTtc > 0
-                  ? (lotSupplierFigures(lotSummary, card.supplierId)
-                      .plannedTtc /
-                      lotFigures.plannedTtc) *
-                    100
-                  : null
-              }
+              plannedShare={plannedShareOfLot(
+                lotSupplierFigures(lotSummary, card.supplierId),
+                lotFigures,
+              )}
               transactions={card.transactions}
               onAdd={(transactionType) =>
                 setActiveAction({

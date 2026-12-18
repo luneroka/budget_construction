@@ -57,7 +57,7 @@ export type SupplierLotCardProps = {
   supplierName: string
   /** The API's figures for this supplier in this lot. */
   figures: MoneyFigures
-  /** This supplier's Prévu as a share of the lot's, 0–100; null when the lot plans nothing. */
+  /** This supplier's Prévu as a share of the lot's, 0–100; null when the card or the lot plans nothing. */
   plannedShare: number | null
   transactions: Transaction[]
   readOnly?: boolean

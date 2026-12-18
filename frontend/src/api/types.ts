@@ -176,13 +176,11 @@ export type SupplierLotRead = {
   lot_id: number
 }
 
-// The money model: « Coût prévu » is, per supplier and per lot, the larger of
-// its validated quotes and its invoices, added up over the groups; « Facturé »
-// is every active invoice, split « Payé » and « À payer » (unpaid + on hold).
-// The validated quotes stay as a reference figure. All computed by the API.
+// The money model: « Coût prévu » is the active validated quotes, invoices
+// never count in it; « Facturé » is every active invoice, split « Payé » and
+// « À payer » (unpaid + on hold). All computed by the API.
 export type FinancialTotalsRead = {
   planned_cost_ttc: ApiDecimal
-  validated_quote_amount_ttc: ApiDecimal
   invoiced_amount_ttc: ApiDecimal
   paid_invoice_amount_ttc: ApiDecimal
   unpaid_invoice_amount_ttc: ApiDecimal

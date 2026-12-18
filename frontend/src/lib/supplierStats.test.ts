@@ -7,9 +7,12 @@ import type {
 } from '@/api/types'
 
 import {
+  compareSupplierCards,
   EMPTY_FIGURES,
   lotSupplierFigures,
+  type MoneyFigures,
   moneyFigures,
+  plannedShareOfLot,
   supplierFigures,
 } from './supplierStats'
 
@@ -17,7 +20,6 @@ const totals = (
   overrides: Partial<FinancialTotalsRead> = {},
 ): FinancialTotalsRead => ({
   planned_cost_ttc: '1500.00',
-  validated_quote_amount_ttc: '1500.00',
   invoiced_amount_ttc: '650.00',
   paid_invoice_amount_ttc: '600.00',
   unpaid_invoice_amount_ttc: '0.00',
@@ -45,7 +47,6 @@ describe('moneyFigures', () => {
   it('reads the figures the API computed, as they are', () => {
     expect(moneyFigures(totals())).toEqual({
       plannedTtc: 1500,
-      validatedQuotesTtc: 1500,
       invoicedTtc: 650,
       paidTtc: 600,
       toPayTtc: 50,
@@ -92,5 +93,67 @@ describe('lotSupplierFigures', () => {
 
   it('is all zeros for an assigned supplier with nothing in the lot', () => {
     expect(lotSupplierFigures(lot02, '7')).toEqual(EMPTY_FIGURES)
+  })
+})
+
+const figures = (overrides: Partial<MoneyFigures> = {}): MoneyFigures => ({
+  ...EMPTY_FIGURES,
+  ...overrides,
+})
+
+describe('plannedShareOfLot', () => {
+  const lot02 = figures({ plannedTtc: 1300 })
+
+  it("is the card's share of the lot's validated quotes", () => {
+    expect(plannedShareOfLot(figures({ plannedTtc: 200 }), lot02)).toBeCloseTo(
+      (200 / 1300) * 100,
+    )
+    expect(plannedShareOfLot(figures({ plannedTtc: 1300 }), lot02)).toBe(100)
+  })
+
+  it('shows no badge on a card that plans nothing', () => {
+    expect(
+      plannedShareOfLot(figures({ plannedTtc: 0, invoicedTtc: 80 }), lot02),
+    ).toBeNull()
+  })
+
+  it('shows no badge when the lot plans nothing', () => {
+    const empty = figures({ plannedTtc: 0, invoicedTtc: 80 })
+    expect(plannedShareOfLot(figures({ invoicedTtc: 80 }), empty)).toBeNull()
+    expect(plannedShareOfLot(figures({ plannedTtc: 100 }), null)).toBeNull()
+  })
+})
+
+describe('compareSupplierCards', () => {
+  it('sorts by Prévu, then by Facturé, largest first, ties in grouping order', () => {
+    const cards = [
+      { name: 'invoices 80', figures: figures({ invoicedTtc: 80 }) },
+      { name: 'quoted 200', figures: figures({ plannedTtc: 200 }) },
+      { name: 'invoices 260', figures: figures({ invoicedTtc: 260 }) },
+      {
+        name: 'quoted 1000',
+        figures: figures({ plannedTtc: 1000, invoicedTtc: 10 }),
+      },
+      { name: 'empty A', figures: figures() },
+      {
+        name: 'quoted 200, invoiced 50',
+        figures: figures({ plannedTtc: 200, invoicedTtc: 50 }),
+      },
+      { name: 'empty B', figures: figures() },
+    ]
+
+    const sorted = [...cards].sort((left, right) =>
+      compareSupplierCards(left.figures, right.figures),
+    )
+
+    expect(sorted.map((card) => card.name)).toEqual([
+      'quoted 1000',
+      'quoted 200, invoiced 50',
+      'quoted 200',
+      'invoices 260',
+      'invoices 80',
+      'empty A',
+      'empty B',
+    ])
   })
 })

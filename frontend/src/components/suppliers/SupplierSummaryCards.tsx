@@ -170,9 +170,9 @@ function Figure({
   )
 }
 
-// The supplier's figures in the project: Coût prévu first and larger, then
-// Facturé, Payé and À payer (stressed while something is left to pay), and
-// the validated quotes as a reference line.
+// The supplier's figures in the project: Coût prévu (its validated quotes)
+// first and larger, then Facturé, Payé and À payer (stressed while something
+// is left to pay).
 function BalanceCard({ figures }: { figures: MoneyFigures }) {
   const counts = [
     `${figures.quoteCount} devis`,
@@ -196,12 +196,6 @@ function BalanceCard({ figures }: { figures: MoneyFigures }) {
             amount={figures.toPayTtc}
             className={figures.toPayTtc !== 0 ? 'text-gold' : undefined}
           />
-        </div>
-        <div className="flex items-baseline justify-between gap-2 border-t border-border/60 pt-2 text-xs">
-          <dt className="text-muted-foreground">Devis validés</dt>
-          <dd className="font-medium text-muted-foreground tabular-nums">
-            {formatCurrency(figures.validatedQuotesTtc)}
-          </dd>
         </div>
       </dl>
     </SummaryCard>
