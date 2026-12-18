@@ -28,7 +28,7 @@ from app.core.rate_limit import limiter
 from app.core.security_log import security_event
 from app.routers.auth import REFRESH_COOKIE_NAME
 
-BEARER_TOKEN = 'synthetic-bearer-5c1f0e9a7d'
+BEARER_TOKEN = 'synthetic-bearer-value'
 SESSION_COOKIE = 'synthetic-session-8b2d4a6e3f'
 RESET_TOKEN = 'synthetic-reset-3e7a1c9b2f'
 CLIENT_IP = '203.0.113.47'
