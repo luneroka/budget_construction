@@ -343,7 +343,6 @@ export function TransactionsPage() {
   } = usePagination(
     sortedRows,
     `${activeQuickView}|${lotFilter}|${dateFilter}|${normalizedSearch}|${projectId}|${supplierFilter}|${typeFilter}`,
-    25,
   )
   const pageError =
     projectQuery.error ??
@@ -461,8 +460,7 @@ export function TransactionsPage() {
       const context = { transaction }
 
       return (
-        // Dense rows: more of the list fits on one screen.
-        <TableRow key={transaction.id} className="[&>td]:py-1.5">
+        <TableRow key={transaction.id} dense>
           <TableCell className="whitespace-nowrap">
             {formatDate(transaction.issued_date)}
           </TableCell>

@@ -1,20 +1,16 @@
 import { useEffect, useState } from 'react'
 
-// The first entry is the default page size, unless a list asks for another.
 export const paginationPageSizeOptions = [10, 25, 50, 100]
+const defaultPageSize = 25
 
 /**
  * `resetKey` should combine every filter/search value that changes which
  * items appear (but not sort, which only reorders them) — e.g.
  * `${search}|${activeQuickView}`. Changing it snaps back to page 1.
  */
-export function usePagination<T>(
-  items: T[],
-  resetKey: string | number,
-  initialPageSize: number = paginationPageSizeOptions[0],
-) {
+export function usePagination<T>(items: T[], resetKey: string | number) {
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(initialPageSize)
+  const [pageSize, setPageSize] = useState(defaultPageSize)
 
   useEffect(() => {
     setCurrentPage(1)

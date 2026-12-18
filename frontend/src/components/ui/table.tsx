@@ -30,11 +30,18 @@ TableBody.displayName = 'TableBody'
 
 export const TableRow = React.forwardRef<
   HTMLTableRowElement,
-  React.HTMLAttributes<HTMLTableRowElement>
->(({ className, ...props }, ref) => (
+  React.HTMLAttributes<HTMLTableRowElement> & {
+    /** A shorter data row, so a long list fits more on one screen. */
+    dense?: boolean
+  }
+>(({ className, dense, ...props }, ref) => (
   <tr
     ref={ref}
-    className={cn('border-t transition-colors hover:bg-muted/50', className)}
+    className={cn(
+      'border-t transition-colors hover:bg-muted/50',
+      dense && '[&>td]:py-1.5',
+      className,
+    )}
     {...props}
   />
 ))

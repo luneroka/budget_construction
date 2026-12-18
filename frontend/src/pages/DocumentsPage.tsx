@@ -382,11 +382,11 @@ export function DocumentsPage() {
       const displayName = formatViewerTitle(document)
 
       return (
-        <TableRow key={`${document.type}-${document.id}`}>
+        <TableRow key={`${document.type}-${document.id}`} dense>
           <TableCell>
             <p className="font-medium text-foreground">{displayName}</p>
             {displayName !== document.original_filename ? (
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {formatOriginalFilename(document.original_filename)}
               </p>
             ) : null}
@@ -410,7 +410,7 @@ export function DocumentsPage() {
           <TableCell className="text-center">
             <div className="inline-flex justify-center gap-1">
               <Button
-                size="icon"
+                size="icon-sm"
                 variant="ghost"
                 aria-label="Voir le document"
                 onClick={() => openDocumentAction('view', document)}
@@ -418,7 +418,7 @@ export function DocumentsPage() {
                 <Eye aria-hidden />
               </Button>
               <Button
-                size="icon"
+                size="icon-sm"
                 variant="ghost"
                 aria-label="Télécharger le document"
                 disabled={isBusy}
@@ -427,7 +427,7 @@ export function DocumentsPage() {
                 <Download aria-hidden />
               </Button>
               <Button
-                size="icon"
+                size="icon-sm"
                 variant="ghost"
                 aria-label="Supprimer le document"
                 disabled={isBusy}
