@@ -1,7 +1,7 @@
 import logging
 
 import sentry_sdk
-from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger_for_events
 
 from app.core.settings import settings
 
@@ -68,23 +68,12 @@ def init_sentry() -> None:
             # or password change that fails with a 500, the body of the
             # outgoing Resend call). No bodies at all.
             'http_bodies': [],
-            # Local variables stay, as in 2.x, but filtered by name: 3.x
-            # no longer scrubs them unless a denylist mode is set. Its
-            # built-in list covers credentials and sessions; the terms add
-            # the names 2.x also scrubbed (cookies, client addresses).
-            # Values nested inside a local (a dict, a model) are not
-            # filtered, in 2.x or 3.x.
-            'stack_frame_variables': {
-                'mode': 'denylist',
-                'terms': [
-                    'cookie',
-                    'forwarded',
-                    'real_ip',
-                    'ip_address',
-                    'remote_addr',
-                    'symfony',
-                ],
-            },
+            # No local variables in stack frames. A name filter cannot
+            # catch a token held in a local with a neutral name, the
+            # header pairs inside the request and ASGI scope objects, or a
+            # dict of headers. Frames keep file, function, line and source
+            # context.
+            'stack_frame_variables': False,
             'database_query_data': False,
             'queues': False,
             'graphql': {'document': False, 'variables': False},
@@ -92,4 +81,11 @@ def init_sentry() -> None:
             'mcp': {'inputs': False, 'outputs': False},
         },
     )
+    # Kept out of breadcrumbs and events, still written to the container
+    # logs: `security` lines carry the client IP and, on failed logins,
+    # the email; uvicorn access lines carry the client IP and land in the
+    # trail of any event captured after the response started (an email
+    # sent from a background task).
+    ignore_logger_for_events('security')
+    ignore_logger_for_events('uvicorn.access')
     logger.info('Sentry initialized for environment=%s', settings.app_environment)

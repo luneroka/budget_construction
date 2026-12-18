@@ -11,6 +11,7 @@ from collections.abc import Iterator
 
 import pytest
 import sentry_sdk
+from sentry_sdk.integrations import logging as sentry_logging
 
 from app.core import sentry as app_sentry
 
@@ -21,12 +22,16 @@ def sentry_initialized(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(
         app_sentry.settings, 'sentry_dsn', 'https://public@o0.ingest.invalid/1'
     )
+    # The SDK keeps its ignored loggers at module level, across clients.
+    ignored_loggers = set(sentry_logging._IGNORED_LOGGERS_EVENTS)
     app_sentry.init_sentry()
     try:
         yield
     finally:
         sentry_sdk.get_client().close()
         sentry_sdk.get_global_scope().set_client(None)
+        sentry_logging._IGNORED_LOGGERS_EVENTS.clear()
+        sentry_logging._IGNORED_LOGGERS_EVENTS.update(ignored_loggers)
 
 
 def test_init_sentry_keeps_data_collection_minimal(sentry_initialized: None) -> None:
@@ -38,18 +43,9 @@ def test_init_sentry_keeps_data_collection_minimal(sentry_initialized: None) -> 
     assert data_collection['user_info'] is False
     assert data_collection['cookies']['mode'] == 'off'
     assert data_collection['http_bodies'] == []
-    assert data_collection['stack_frame_variables'] == {
-        'mode': 'denylist',
-        'terms': [
-            'cookie',
-            'forwarded',
-            'real_ip',
-            'ip_address',
-            'remote_addr',
-            'symfony',
-        ],
-    }
+    assert data_collection['stack_frame_variables'] is False
     assert data_collection['database_query_data'] is False
     assert options['attach_stacktrace'] is False
     assert options['traces_sample_rate'] == 0.0
     assert 'logging' in client.integrations
+    assert {'security', 'uvicorn.access'} <= sentry_logging._IGNORED_LOGGERS_EVENTS
