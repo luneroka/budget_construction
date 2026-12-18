@@ -4,6 +4,7 @@ import type { ProjectTransactionRead } from '@/api/types'
 import {
   buildTransactionRow,
   lotLabel,
+  sortTransactions,
   transactionDisplayTitle,
 } from '@/lib/transactionWorkspace'
 
@@ -93,5 +94,41 @@ describe('lotLabel', () => {
     expect(
       lotLabel({ code: '00', designation: 'Préparation de chantier' }),
     ).toBe('00 · Préparation de chantier')
+  })
+})
+
+describe('sortTransactions', () => {
+  const rows = [
+    apiTransaction({ id: 1, lot_code: '10', quote_status: 'validated' }),
+    apiTransaction({ id: 2, lot_code: '2', issued_date: '2026-05-01' }),
+    apiTransaction({
+      id: 3,
+      lot_code: '2',
+      transaction_type: 'invoice',
+      quote_status: null,
+      invoice_status: 'paid',
+    }),
+  ].map(buildTransactionRow)
+
+  const ids = (sorted: typeof rows) =>
+    sorted.map((row) => Number(row.transaction.id))
+
+  it('sorts by lot number, newest first inside a lot', () => {
+    expect(
+      ids(sortTransactions(rows, { field: 'lot', direction: 'asc' })),
+    ).toEqual([3, 2, 1])
+    expect(
+      ids(sortTransactions(rows, { field: 'lot', direction: 'desc' })),
+    ).toEqual([1, 3, 2])
+  })
+
+  it('sorts by the status label shown in the table', () => {
+    // « En attente », « Payée », « Validé »
+    expect(
+      ids(sortTransactions(rows, { field: 'status', direction: 'asc' })),
+    ).toEqual([2, 3, 1])
+    expect(
+      ids(sortTransactions(rows, { field: 'status', direction: 'desc' })),
+    ).toEqual([1, 3, 2])
   })
 })

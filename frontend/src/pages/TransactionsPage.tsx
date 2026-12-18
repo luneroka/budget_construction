@@ -63,6 +63,9 @@ import {
   type QuickViewId,
   type TransactionWorkspaceRow,
   visibleQuickViews,
+  sortTransactions,
+  type TransactionSort,
+  type TransactionSortField,
 } from '@/lib/transactionWorkspace'
 import {
   formatDocumentPositionLabel,
@@ -79,14 +82,6 @@ import { normalizeSearchText } from '@/lib/searchHighlight'
 type TransactionTypeFilter =
   'all' | TransactionWorkspaceRow['transaction']['transaction_type']
 type DateFilter = 'all' | 'last_7_days' | 'last_30_days' | 'current_month'
-type SortField = 'date' | 'amount'
-type SortDirection = 'asc' | 'desc'
-
-type SortState = {
-  field: SortField
-  direction: SortDirection
-}
-
 function isQuickViewId(value: string | null): value is QuickViewId {
   return quickViews.some((view) => view.id === value)
 }
@@ -105,29 +100,6 @@ function matchesDateFilter(row: TransactionWorkspaceRow, filter: DateFilter) {
   }
 
   return true
-}
-
-function sortTransactions(
-  rows: TransactionWorkspaceRow[],
-  sort: SortState,
-): TransactionWorkspaceRow[] {
-  const direction = sort.direction === 'asc' ? 1 : -1
-
-  return [...rows].sort((left, right) => {
-    if (sort.field === 'amount') {
-      const amountSort =
-        (left.transaction.amount_ttc - right.transaction.amount_ttc) * direction
-      if (amountSort !== 0) return amountSort
-    } else {
-      const dateSort =
-        left.transaction.issued_date.localeCompare(
-          right.transaction.issued_date,
-        ) * direction
-      if (dateSort !== 0) return dateSort
-    }
-
-    return (Number(left.transaction.id) - Number(right.transaction.id)) * -1
-  })
 }
 
 function TransactionTableMessage({
@@ -157,9 +129,9 @@ function SortableHeader({
 }: {
   align?: 'left' | 'right'
   children: string
-  field: SortField
-  sort: SortState
-  onSort: (field: SortField) => void
+  field: TransactionSortField
+  sort: TransactionSort
+  onSort: (field: TransactionSortField) => void
 }) {
   const isActive = sort.field === field
   const Icon = !isActive
@@ -219,7 +191,7 @@ export function TransactionsPage() {
   // annotation is load-bearing -- without it TS narrows the flag to `false`,
   // marks the JSX unreachable and `noUnusedLocals` then fails on the setters.
   const showSecondaryFilters: boolean = false
-  const [sort, setSort] = useState<SortState>({
+  const [sort, setSort] = useState<TransactionSort>({
     field: 'date',
     direction: 'desc',
   })
@@ -407,10 +379,12 @@ export function TransactionsPage() {
     })
   }
 
-  function updateSort(field: SortField) {
+  function updateSort(field: TransactionSortField) {
     setSort((current) => {
       if (current.field !== field) {
-        return { field, direction: 'desc' }
+        // Text columns start at A, dates and amounts at the largest.
+        const isText = field === 'lot' || field === 'status'
+        return { field, direction: isText ? 'asc' : 'desc' }
       }
 
       return {
@@ -751,7 +725,9 @@ export function TransactionsPage() {
               <TableHead className="whitespace-nowrap">Type</TableHead>
               <TableHead className="whitespace-nowrap">Libellé</TableHead>
               <TableHead className="whitespace-nowrap">Fournisseur</TableHead>
-              <TableHead className="whitespace-nowrap">Lot</TableHead>
+              <SortableHeader field="lot" sort={sort} onSort={updateSort}>
+                Lot
+              </SortableHeader>
               <SortableHeader
                 align="right"
                 field="amount"
@@ -760,7 +736,9 @@ export function TransactionsPage() {
               >
                 Montant TTC
               </SortableHeader>
-              <TableHead className="whitespace-nowrap">Statut</TableHead>
+              <SortableHeader field="status" sort={sort} onSort={updateSort}>
+                Statut
+              </SortableHeader>
               <TableHead className="text-right whitespace-nowrap">
                 Actions
               </TableHead>
