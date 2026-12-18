@@ -265,14 +265,12 @@ Inside a lot, transactions are grouped by supplier, with a « Sans fournisseur �
 
 A lot with active transactions in the project cannot be hidden. A lot whose transactions are all soft-deleted can, and restoring one unhides it. Hidden lots are excluded from the Lots page, the pickers, the dashboard and the totals; since a hidden lot never has active transactions, nothing that counts is ever hidden.
 
-### 6.4 Coût prévu: quotes and invoices, the larger per supplier
+### 6.4 Coût prévu: the validated quotes
 
-The app is a store of quotes and invoices per lot, not a balanced budget: a lot with only invoices (materials bought in a shop) is not over budget. Since `docs/specs/2026-11-19-money-model-and-screens.md`, four figures:
+The app is a store of quotes and invoices per lot, not a balanced budget: a lot with only invoices (materials bought in a shop) is not over budget. Since `docs/specs/2026-11-19-money-model-and-screens.md`, four figures, Coût prévu as redefined by `docs/specs/2026-12-18-planned-cost-validated-quotes.md`:
 
 ```text
-Coût prévu (per lot)  = sum over the lot's suppliers, « Sans fournisseur » as one group, of
-                        max(TTC of its active validated quotes in the lot,
-                            TTC of its active invoices in the lot)
+Coût prévu (per lot)  = TTC of the lot's active validated quotes
 Facturé (per lot)     = TTC of every active invoice
 Payé (per lot)        = TTC of the active paid invoices
 À payer (per lot)     = TTC of the active unpaid and on-hold invoices   (Payé + À payer = Facturé)
@@ -280,7 +278,7 @@ Project figures       = sums over the visible lots
 Supplier figures      = sums of its per-lot figures over the visible lots
 ```
 
-The max is taken per supplier and per lot: a supplier in two lots contributes two maxes, and its own Coût prévu (supplier page, Bilan) is their sum, so a supplier's figures add up to the Lots page. A lot with quotes only plans its quotes; a lot with invoices only plans its invoices. Quote statuses other than `validated` never count. The validated quotes' total stays as a reference figure (« Devis validés », supplier Bilan). There is no overrun signal any more: « Reste à facturer » and its « Dépassement » flag are gone.
+Coût prévu is what was agreed by quote, and nothing else. Invoices without a quote (a small shop bill) count in Facturé, Payé and À payer only, so Payé + À payer can exceed Coût prévu, and a lot or a supplier with invoices only plans 0 €. Quote statuses other than `validated` never count. A supplier's figures, and « Sans fournisseur » as one group, add up to the Lots page. There is no overrun signal: « Reste à facturer » and its « Dépassement » flag are gone, and nothing flags invoices above quotes or invoices without a quote.
 
 A quote's status is the only budget decision: there is no separate selection flag any more. Every visible lot appears in the engine's output, with zero figures when empty.
 
@@ -379,7 +377,7 @@ Users maintain a reusable supplier directory containing company details and mult
 A supplier's page is a short header and three tabs, each its own URL:
 
 - the header: the supplier's name and comment, its lots in the project as badges (the same assignments as the « Lots » column), « Écrire » and « Modifier ». « Écrire » is a small menu of the contacts with an email (« name — email »), each opening `mailto:`; with one email it opens it directly, with none it is hidden;
-- « Synthèse » (`/suppliers/:id`): four cards, Coordonnées (SIRET, N° RNE, address), Contacts (the primary contact, the others one click away), Bilan (Coût prévu, Devis validés as a reference, Facturé, Payé and À payer for this supplier in the project, by the §6.4 rules, Coût prévu first and larger, no progress bar) and Documents (which of the five types are present, the next expiry and its signal);
+- « Synthèse » (`/suppliers/:id`): four cards, Coordonnées (SIRET, N° RNE, address), Contacts (the primary contact, the others one click away), Bilan (Coût prévu, Facturé, Payé and À payer for this supplier in the project, by the §6.4 rules, Coût prévu first and larger, no progress bar) and Documents (which of the five types are present, the next expiry and its signal);
 - « Devis et factures (n) » (`/suppliers/:id/devis-factures`; `/suppliers/:id/transactions` redirects): the supplier's quotes and invoices in the project with lot, libellé and référence;
 - « Documents (n) »: the supplier's documents with their type, file, upload date and expiry, to add (file, type, optional expiry date), view, download, edit (type and expiry only) and delete.
 
@@ -493,8 +491,7 @@ The financial engine is the authoritative calculation layer for project and lot 
 
 Per visible lot and for the project, it calculates:
 
-- Coût prévu: per supplier group, the larger of its validated quotes and its invoices, summed over the groups;
-- the validated quotes' total, as a reference;
+- Coût prévu: TTC of the active validated quotes (invoices never count in it);
 - Facturé: TTC of every active invoice, split into Payé (paid) and À payer (unpaid and on hold), the unpaid and on-hold totals kept apart too;
 - quote, validated quote, and invoice counts;
 - each supplier's figures in each lot, and over the project's visible lots.
@@ -636,7 +633,8 @@ The original document contained several early proposals that are no longer curre
 | `project_items` and `sub_products` as separate or loosely defined concepts | Legacy (superseded in 2026-11): project financial units were finalized as `budget_lines`, typed as whole-product or breakdown |
 | One selected budget transaction per budget line                            | Legacy (superseded in 2026-11): any number of quotes and DIY estimates could be selected per budget line           |
 | Catalog tree, templates, budget lines and selected budget (until 2026-11)  | Global lots organized by supplier; validated quotes are the budget; every active invoice is Facturé                |
-| Devis retenus as the budget, Reste à facturer and overrun (2026-11 lots)   | Coût prévu = per supplier and lot, the larger of validated quotes and invoices; Facturé split Payé / À payer (§6.4) |
+| Devis retenus as the budget, Reste à facturer and overrun (2026-11 lots)   | Coût prévu = the validated quotes (see the next row); Facturé split Payé / À payer (§6.4)                          |
+| Larger of validated quotes and invoices, per supplier and lot (2026-11 money model) | Validated quotes only (2026-12-18)                                                                        |
 | Supabase Storage, with optional Cloudinary                                 | Cloudflare R2 is the confirmed document storage provider                                                           |
 | Multi-user authentication as a later phase                                 | Authentication, ownership, admin authorization, and password recovery are core implemented foundations             |
 | Dashboard and analytics as a distant second phase                          | The financial engine and dashboard-specific API projections are already implemented                                |
