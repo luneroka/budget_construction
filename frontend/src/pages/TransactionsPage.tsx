@@ -486,7 +486,8 @@ export function TransactionsPage() {
       const context = { transaction }
 
       return (
-        <TableRow key={transaction.id}>
+        // Dense rows: more of the list fits on one screen.
+        <TableRow key={transaction.id} className="[&>td]:py-1.5">
           <TableCell className="whitespace-nowrap">
             {formatDate(transaction.issued_date)}
           </TableCell>
@@ -533,7 +534,7 @@ export function TransactionsPage() {
             <div className="inline-flex justify-end gap-1">
               {transaction.document_state === 'attached' ? (
                 <Button
-                  size="icon"
+                  size="icon-sm"
                   variant="ghost"
                   aria-label={
                     transaction.document_count > 1
@@ -551,7 +552,7 @@ export function TransactionsPage() {
                 </Button>
               ) : null}
               <Button
-                size="icon"
+                size="icon-sm"
                 variant="ghost"
                 aria-label="Voir la transaction"
                 onClick={() => setTransactionReview({ context })}
@@ -559,7 +560,7 @@ export function TransactionsPage() {
                 <Eye aria-hidden />
               </Button>
               <Button
-                size="icon"
+                size="icon-sm"
                 variant="ghost"
                 aria-label="Supprimer la transaction"
                 onClick={() => setTransactionDelete(context)}
