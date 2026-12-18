@@ -10,11 +10,9 @@ from app.models.transaction import InvoiceStatus, QuoteStatus, TransactionType
 
 
 class FinancialTotalsRead(BaseModel):
-    # « Coût prévu »: per supplier and per lot, the larger of its validated
-    # quotes and its invoices; a lot, a supplier or the project adds them up.
+    # « Coût prévu »: TTC of the active validated quotes; invoices never
+    # count in it.
     planned_cost_ttc: Decimal
-    # « Devis validés »: TTC of the active validated quotes, for reference.
-    validated_quote_amount_ttc: Decimal
     # « Facturé »: TTC of every active invoice, whatever its payment status.
     invoiced_amount_ttc: Decimal
     # « Payé »
@@ -45,8 +43,8 @@ class LotFinancialSummaryRead(FinancialTotalsRead):
 
 
 class SupplierFinancialSummaryRead(FinancialTotalsRead):
-    """A supplier over the project's visible lots: the sum of its lot groups,
-    so its Coût prévu is the sum of its per-lot maxes."""
+    """A supplier over the project's visible lots: the sum of its lot
+    groups."""
 
     supplier_id: int
 

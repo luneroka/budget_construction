@@ -43,16 +43,13 @@ NO_SUPPLIER_LABEL = 'Sans fournisseur'
 class FinancialTotals:
     """The money figures of a supplier group, a lot, a supplier or a project.
 
-    - Coût prévu: per supplier and per lot, the larger of its active
-      ``validated`` quotes and its active invoices (« Sans fournisseur » is
-      one group); a lot, a supplier or the project adds up those maxes.
+    - Coût prévu: TTC of the active ``validated`` quotes; invoices never
+      count in it, so Payé + À payer can exceed it.
     - Facturé: TTC of every active invoice, split paid / unpaid / on hold.
     - À payer: the unpaid and on-hold invoices, so Payé + À payer = Facturé.
-    - The validated quotes stay as a reference figure.
     """
 
     planned_cost_ttc: Decimal = ZERO_MONEY
-    validated_quote_amount_ttc: Decimal = ZERO_MONEY
     invoiced_amount_ttc: Decimal = ZERO_MONEY
     paid_invoice_amount_ttc: Decimal = ZERO_MONEY
     unpaid_invoice_amount_ttc: Decimal = ZERO_MONEY
@@ -66,14 +63,13 @@ class FinancialTotals:
         return self.unpaid_invoice_amount_ttc + self.on_hold_invoice_amount_ttc
 
     def add_transaction(self, transaction: Transaction) -> None:
-        """Count one transaction of a single supplier group in a single lot,
-        and keep that group's Coût prévu at its max."""
+        """Count one transaction of a single supplier group in a single lot."""
         amount = transaction.amount_ttc
 
         if transaction.transaction_type == TransactionType.quote:
             self.quote_count += 1
             if transaction.quote_status == QuoteStatus.validated:
-                self.validated_quote_amount_ttc += amount
+                self.planned_cost_ttc += amount
                 self.validated_quote_count += 1
         elif transaction.transaction_type == TransactionType.invoice:
             self.invoice_count += 1
@@ -85,14 +81,9 @@ class FinancialTotals:
             elif transaction.invoice_status == InvoiceStatus.on_hold:
                 self.on_hold_invoice_amount_ttc += amount
 
-        self.planned_cost_ttc = max(
-            self.validated_quote_amount_ttc, self.invoiced_amount_ttc
-        )
-
     def merge(self, other: FinancialTotals) -> None:
-        """Add another group's figures: Coût prévu adds the groups' maxes."""
+        """Add another group's figures."""
         self.planned_cost_ttc += other.planned_cost_ttc
-        self.validated_quote_amount_ttc += other.validated_quote_amount_ttc
         self.invoiced_amount_ttc += other.invoiced_amount_ttc
         self.paid_invoice_amount_ttc += other.paid_invoice_amount_ttc
         self.unpaid_invoice_amount_ttc += other.unpaid_invoice_amount_ttc
@@ -137,7 +128,6 @@ class ProjectFinancials:
 def financial_totals_to_read_model(totals: FinancialTotals) -> FinancialTotalsRead:
     return FinancialTotalsRead(
         planned_cost_ttc=totals.planned_cost_ttc,
-        validated_quote_amount_ttc=totals.validated_quote_amount_ttc,
         invoiced_amount_ttc=totals.invoiced_amount_ttc,
         paid_invoice_amount_ttc=totals.paid_invoice_amount_ttc,
         unpaid_invoice_amount_ttc=totals.unpaid_invoice_amount_ttc,
@@ -430,7 +420,7 @@ class FinancialEngine:
 
         supplier_totals: dict[int, FinancialTotals] = {}
         for lot_financials in lots.values():
-            # A lot is the sum of its supplier groups, each at its own max.
+            # A lot is the sum of its supplier groups.
             for supplier_id, group in lot_financials.suppliers.items():
                 lot_financials.totals.merge(group)
                 if supplier_id is not None:

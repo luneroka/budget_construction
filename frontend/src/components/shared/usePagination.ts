@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-// The first entry is the default page size.
 export const paginationPageSizeOptions = [10, 25, 50, 100]
+const defaultPageSize = 25
 
 /**
  * `resetKey` should combine every filter/search value that changes which
@@ -10,7 +10,7 @@ export const paginationPageSizeOptions = [10, 25, 50, 100]
  */
 export function usePagination<T>(items: T[], resetKey: string | number) {
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(paginationPageSizeOptions[0])
+  const [pageSize, setPageSize] = useState(defaultPageSize)
 
   useEffect(() => {
     setCurrentPage(1)

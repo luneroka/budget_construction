@@ -179,7 +179,7 @@ export function SuppliersPage() {
       const lots = supplierLots.get(supplier.id) ?? []
 
       return (
-        <TableRow key={supplier.id}>
+        <TableRow key={supplier.id} dense>
           <TableCell className="group transition-colors hover:bg-gold/15">
             <Link
               to={`/suppliers/${supplier.id}`}
@@ -227,7 +227,7 @@ export function SuppliersPage() {
               <span className="min-w-0 flex-1 truncate">{contact?.email}</span>
               <span className="inline-flex shrink-0 justify-center gap-1">
                 <Button
-                  size="icon"
+                  size="icon-sm"
                   variant="ghost"
                   className="text-muted-foreground hover:bg-gold/15 hover:text-gold"
                   aria-label={
@@ -241,7 +241,7 @@ export function SuppliersPage() {
                   <Copy aria-hidden />
                 </Button>
                 <Button
-                  size="icon"
+                  size="icon-sm"
                   variant="ghost"
                   className="text-muted-foreground hover:bg-gold/15 hover:text-gold"
                   aria-label={
@@ -262,7 +262,7 @@ export function SuppliersPage() {
           <TableCell className="text-center">
             {rib ? (
               <Button
-                size="icon"
+                size="icon-sm"
                 variant="ghost"
                 className="text-muted-foreground hover:bg-gold/15 hover:text-gold"
                 aria-label={`Voir le RIB de ${supplier.name}`}

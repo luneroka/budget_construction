@@ -17,7 +17,6 @@ const totals = (
   overrides: Partial<FinancialTotalsRead> = {},
 ): FinancialTotalsRead => ({
   planned_cost_ttc: '0.00',
-  validated_quote_amount_ttc: '0.00',
   invoiced_amount_ttc: '0.00',
   paid_invoice_amount_ttc: '0.00',
   unpaid_invoice_amount_ttc: '0.00',

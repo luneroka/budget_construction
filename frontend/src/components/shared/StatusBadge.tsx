@@ -1,4 +1,5 @@
 import { Badge, type BadgeVariant } from '@/components/ui/badge'
+import { statusLabels } from '@/lib/statusLabels'
 
 type StatusBadgeProps = {
   status: string
@@ -34,30 +35,6 @@ const statusVariants: Record<string, BadgeVariant> = {
   missing: 'warning',
   deleted: 'muted',
   upload_error: 'destructive',
-}
-
-const statusLabels: Record<string, string> = {
-  draft: 'Brouillon',
-  active: 'Actif',
-  completed: 'Terminé',
-  archived: 'Archivé',
-  quote: 'Devis',
-  invoice: 'Facture',
-  to_confirm: 'En attente',
-  to_negotiate: 'À négocier',
-  validated: 'Validé',
-  rejected: 'Rejeté',
-  unpaid: 'Impayée',
-  on_hold: 'En attente',
-  paid: 'Payée',
-  full: 'Complète',
-  deposit: 'Acompte',
-  interim: 'Intermédiaire',
-  balance: 'Solde',
-  attached: 'Joint',
-  missing: 'Manquant',
-  deleted: 'Supprimé',
-  upload_error: 'Erreur',
 }
 
 export function StatusBadge({

@@ -1,10 +1,9 @@
-"""Arithmetic of the financial engine's totals (money-model spec criteria 1
-and 5).
+"""Arithmetic of the financial engine's totals (money-model spec criterion 5,
+planned-cost spec criteria 1 to 3).
 
-Per supplier group in a lot: Coût prévu = max(TTC of its active validated
-quotes, TTC of its active invoices). Facturé = every active invoice, split
-Payé / À payer (unpaid + on hold). A lot, a supplier or the project adds up
-its groups, so their Coût prévu is a sum of maxes.
+Coût prévu = TTC of the active validated quotes; invoices never count in it.
+Facturé = every active invoice, split Payé / À payer (unpaid + on hold). A
+lot, a supplier or the project adds up its groups.
 """
 
 from datetime import date
@@ -84,22 +83,25 @@ def test_quotes_only_plan_the_validated_quotes() -> None:
     assert totals.invoiced_amount_ttc == Decimal('0.00')
 
 
-def test_invoices_only_plan_the_invoices() -> None:
+def test_invoices_only_plan_nothing() -> None:
     totals = _group(_invoice('80.00'), _invoice('20.00', InvoiceStatus.paid))
 
-    assert totals.planned_cost_ttc == totals.invoiced_amount_ttc == Decimal('100.00')
+    assert totals.planned_cost_ttc == Decimal('0.00')
+    assert totals.invoiced_amount_ttc == Decimal('100.00')
 
 
-def test_a_larger_quote_is_the_plan() -> None:
+def test_invoices_below_the_quote_leave_the_plan_alone() -> None:
     totals = _group(_quote('1000.00'), _invoice('300.00'))
 
     assert totals.planned_cost_ttc == Decimal('1000.00')
 
 
-def test_larger_invoices_are_the_plan() -> None:
+def test_invoices_above_the_quote_leave_the_plan_alone() -> None:
     totals = _group(_quote('200.00'), _invoice('260.00', InvoiceStatus.paid))
 
-    assert totals.planned_cost_ttc == Decimal('260.00')
+    assert totals.planned_cost_ttc == Decimal('200.00')
+    # Payé + À payer can exceed Coût prévu.
+    assert totals.invoiced_amount_ttc == Decimal('260.00')
 
 
 @pytest.mark.parametrize(
@@ -110,7 +112,7 @@ def test_only_validated_quotes_plan_anything(quote_status: QuoteStatus) -> None:
     totals = _group(_quote('100.00', quote_status))
 
     assert totals.planned_cost_ttc == Decimal('0.00')
-    assert totals.validated_quote_amount_ttc == Decimal('0.00')
+    assert totals.validated_quote_count == 0
     assert totals.quote_count == 1
 
 
@@ -134,23 +136,21 @@ def test_every_invoice_status_counts_as_invoiced(
     )
 
 
-def test_two_suppliers_each_take_their_own_max() -> None:
+def test_a_lot_plans_its_suppliers_validated_quotes() -> None:
     quoted = _group(_quote('1000.00'), _invoice('650.00'))
     over_invoiced = _group(_quote('200.00'), _invoice('260.00'))
+    invoices_only = _group(_invoice('80.00'))
 
-    lot = _sum(quoted, over_invoiced)
+    lot = _sum(quoted, over_invoiced, invoices_only)
 
-    # Not max(1200, 910): each supplier keeps its own max.
-    assert lot.planned_cost_ttc == Decimal('1260.00')
-    assert lot.validated_quote_amount_ttc == Decimal('1200.00')
-    assert lot.invoiced_amount_ttc == Decimal('910.00')
+    assert lot.planned_cost_ttc == Decimal('1200.00')
+    assert lot.invoiced_amount_ttc == Decimal('990.00')
 
 
 def test_read_model_identities_hold() -> None:
     read_model = financial_totals_to_read_model(_sample_group())
 
     assert read_model.planned_cost_ttc == Decimal('1000.00')
-    assert read_model.validated_quote_amount_ttc == Decimal('1000.00')
     assert read_model.invoiced_amount_ttc == Decimal('800.00')
     assert read_model.paid_invoice_amount_ttc == Decimal('600.00')
     assert read_model.to_pay_amount_ttc == Decimal('200.00')
@@ -169,7 +169,12 @@ def test_removed_figures_are_gone_from_the_read_model() -> None:
     fields = set(financial_totals_to_read_model(FinancialTotals()).model_dump())
 
     assert fields.isdisjoint(
-        {'remaining_to_invoice_ttc', 'is_overrun', 'completion_percentage'}
+        {
+            'remaining_to_invoice_ttc',
+            'is_overrun',
+            'completion_percentage',
+            'validated_quote_amount_ttc',
+        }
     )
 
 

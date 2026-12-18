@@ -20,9 +20,15 @@ import {
 import type { TrashItemRead } from '@/api/types'
 import { ConfirmationDialog } from '@/components/shared/ConfirmationDialog'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { PaginationFooter } from '@/components/shared/PaginationFooter'
 import { TableToolbar } from '@/components/shared/TableToolbar'
+import {
+  paginationPageSizeOptions,
+  usePagination,
+} from '@/components/shared/usePagination'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -178,6 +184,19 @@ export function TrashPage() {
           itemMatchesSearch(item, normalizedSearch),
       ),
     [trashQuery.data, normalizedSearch, typeFilter],
+  )
+  const {
+    pageItems: paginatedItems,
+    pageSize,
+    setPageSize,
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    pageStart,
+    totalCount,
+  } = usePagination(
+    filteredItems,
+    `${typeFilter}|${normalizedSearch}|${projectId}`,
   )
   const trashError = trashQuery.isError
     ? getApiErrorMessage(trashQuery.error)
@@ -366,7 +385,7 @@ export function TrashPage() {
       )
     }
 
-    return filteredItems.map((item) => {
+    return paginatedItems.map((item) => {
       const itemKey = `${item.type}-${item.id}`
       const isBusy = activeItemKey === itemKey
       const isRestoreDisabled =
@@ -374,7 +393,7 @@ export function TrashPage() {
         !item.can_restore
 
       return (
-        <TableRow key={itemKey}>
+        <TableRow key={itemKey} dense>
           <TableCell className="whitespace-nowrap">
             <Badge variant="muted">{typeLabels[item.type]}</Badge>
           </TableCell>
@@ -478,6 +497,18 @@ export function TrashPage() {
                 <Trash2 aria-hidden />
                 Vider la corbeille
               </Button>
+              <Select
+                className="w-24"
+                aria-label="Éléments par page"
+                value={String(pageSize)}
+                onChange={(event) => setPageSize(Number(event.target.value))}
+              >
+                {paginationPageSizeOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option} / p.
+                  </option>
+                ))}
+              </Select>
             </div>
           }
         />
@@ -501,6 +532,14 @@ export function TrashPage() {
           </TableHeader>
           <TableBody>{renderTableBody()}</TableBody>
         </Table>
+        <PaginationFooter
+          pageStart={pageStart}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+        />
         {showEmptyState ? (
           <div className="border-t border-border px-5 py-8 text-center text-sm text-muted-foreground">
             {emptyStateMessage()}

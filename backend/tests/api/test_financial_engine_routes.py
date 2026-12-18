@@ -1,5 +1,6 @@
 """The financial engine and the dashboard, by lot and by supplier (money-model
-spec criteria 1-5, 19-21).
+spec criteria 1-5, 19-21, as amended by the 2026-12-18 planned-cost spec,
+criteria 1-4: Coût prévu is the TTC of the active validated quotes only).
 
 One project holds: a lot with two suppliers (one quoted above its invoices,
 one invoiced above its quote) and a « Sans fournisseur » group, every quote
@@ -28,12 +29,17 @@ from tests.helpers import (
     quote_payload,
 )
 
-# The figures the money model removed (criterion 4).
-REMOVED_KEYS = {'remaining_to_invoice_ttc', 'is_overrun', 'completion_percentage'}
+# The figures the money model removed (criterion 4), and the validated
+# quotes' total, now the same as Coût prévu (planned-cost spec criterion 3).
+REMOVED_KEYS = {
+    'remaining_to_invoice_ttc',
+    'is_overrun',
+    'completion_percentage',
+    'validated_quote_amount_ttc',
+}
 
 MONEY_FIELDS = (
     'planned_cost_ttc',
-    'validated_quote_amount_ttc',
     'invoiced_amount_ttc',
     'paid_invoice_amount_ttc',
     'unpaid_invoice_amount_ttc',
@@ -96,22 +102,22 @@ async def scenario(client: AsyncClient) -> Scenario:
 
     rows = [
         # Lot 02, Maçon Durand: every quote status; only the validated 1000
-        # counts, and it is above its 650 invoiced, so its plan is 1000.
+        # counts, so its plan is 1000 whatever its 650 invoiced.
         _quote(s.lot_02, '1000.00', 'validated', supplier_id=s.s1),
         _quote(s.lot_02, '400.00', 'to_confirm', supplier_id=s.s1),
         _quote(s.lot_02, '300.00', 'to_negotiate', supplier_id=s.s1),
         _quote(s.lot_02, '900.00', 'rejected', supplier_id=s.s1),
         _invoice(s.lot_02, '600.00', 'paid', '2026-01-10', supplier_id=s.s1),
         _invoice(s.lot_02, '50.00', 'on_hold', '2026-02-20', supplier_id=s.s1),
-        # Lot 02, Paysagiste Morel: invoiced 260 above its 200 quote.
+        # Lot 02, Paysagiste Morel: invoiced 260 above its 200 quote, plans 200.
         _quote(s.lot_02, '200.00', 'validated', supplier_id=s.s2),
         _invoice(s.lot_02, '260.00', 'paid', '2026-03-05', supplier_id=s.s2),
-        # Lot 02, no supplier: one group, max(100, 150) = 150, not 250.
+        # Lot 02, no supplier: one group, plans its 100 quote, not its invoice.
         _quote(s.lot_02, '100.00', 'validated'),
         _invoice(s.lot_02, '150.00', 'unpaid', '2026-02-10'),
         # Lot 03: quotes only.
         _quote(s.lot_03, '500.00', 'validated', supplier_id=s.s1),
-        # The project's own lot: invoices only.
+        # The project's own lot: invoices only, plans nothing.
         _invoice(s.project_lot, '80.00', 'unpaid', '2026-03-15', supplier_id=s.s2),
     ]
     for row in rows:
@@ -161,9 +167,8 @@ async def test_summary_lists_every_visible_lot_with_its_figures(
 
     lot_02 = lots[scenario.lot_02]
     assert _figures(lot_02) == {
-        # 1000 (Durand's quote) + 260 (Morel's invoices) + 150 (no supplier).
-        'planned_cost_ttc': '1410.00',
-        'validated_quote_amount_ttc': '1300.00',
+        # 1000 (Durand) + 200 (Morel) + 100 (no supplier): validated quotes.
+        'planned_cost_ttc': '1300.00',
         'invoiced_amount_ttc': '1060.00',
         'paid_invoice_amount_ttc': '860.00',
         'unpaid_invoice_amount_ttc': '150.00',
@@ -175,7 +180,7 @@ async def test_summary_lists_every_visible_lot_with_its_figures(
     assert lot_02['invoice_count'] == 4
 
 
-async def test_lot_supplier_groups_each_take_their_own_max(
+async def test_lot_supplier_groups_plan_their_validated_quotes(
     client: AsyncClient, scenario: Scenario
 ) -> None:
     summary = await _get(client, scenario, 'financial-summary')
@@ -188,17 +193,17 @@ async def test_lot_supplier_groups_each_take_their_own_max(
         scenario.s2,
         None,
     ]
-    # Quote larger than the invoices.
+    # Invoices below the quote.
     assert groups[scenario.s1]['planned_cost_ttc'] == '1000.00'
     assert groups[scenario.s1]['invoiced_amount_ttc'] == '650.00'
     assert groups[scenario.s1]['to_pay_amount_ttc'] == '50.00'
     assert groups[scenario.s1]['quote_count'] == 4
-    # Invoices larger than the quote.
-    assert groups[scenario.s2]['planned_cost_ttc'] == '260.00'
-    assert groups[scenario.s2]['validated_quote_amount_ttc'] == '200.00'
+    # Invoices above the quote: the plan stays the quote.
+    assert groups[scenario.s2]['planned_cost_ttc'] == '200.00'
+    assert groups[scenario.s2]['invoiced_amount_ttc'] == '260.00'
     assert groups[scenario.s2]['to_pay_amount_ttc'] == '0.00'
     # « Sans fournisseur » is one group.
-    assert groups[None]['planned_cost_ttc'] == '150.00'
+    assert groups[None]['planned_cost_ttc'] == '100.00'
     assert groups[None]['to_pay_amount_ttc'] == '150.00'
 
     for field in MONEY_FIELDS:
@@ -223,8 +228,8 @@ async def test_quotes_only_and_invoices_only_lots(
         '90',
         'Abri de jardin',
     )
-    assert invoices_only['planned_cost_ttc'] == invoices_only['invoiced_amount_ttc']
-    assert invoices_only['planned_cost_ttc'] == '80.00'
+    assert invoices_only['planned_cost_ttc'] == '0.00'
+    assert invoices_only['invoiced_amount_ttc'] == '80.00'
     assert invoices_only['to_pay_amount_ttc'] == '80.00'
 
 
@@ -248,7 +253,7 @@ async def test_project_total_is_the_sum_of_the_visible_lots(
         assert _money(summary[field]) == sum(
             (_money(lot[field]) for lot in summary['lots']), Decimal('0')
         ), field
-    assert summary['planned_cost_ttc'] == '1990.00'
+    assert summary['planned_cost_ttc'] == '1800.00'
     assert summary['invoiced_amount_ttc'] == '1140.00'
     assert summary['paid_invoice_amount_ttc'] == '860.00'
     assert summary['to_pay_amount_ttc'] == '280.00'
@@ -257,7 +262,7 @@ async def test_project_total_is_the_sum_of_the_visible_lots(
     ) == _money(summary['invoiced_amount_ttc'])
 
 
-async def test_a_supplier_in_two_lots_plans_the_sum_of_its_lot_maxes(
+async def test_a_supplier_in_two_lots_plans_its_validated_quotes_in_both(
     client: AsyncClient, scenario: Scenario
 ) -> None:
     summary = await _get(client, scenario, 'financial-summary')
@@ -270,15 +275,15 @@ async def test_a_supplier_in_two_lots_plans_the_sum_of_its_lot_maxes(
     # Durand: 1000 in lot 02 + 500 in lot 03.
     assert _figures(suppliers[scenario.s1]) == {
         'planned_cost_ttc': '1500.00',
-        'validated_quote_amount_ttc': '1500.00',
         'invoiced_amount_ttc': '650.00',
         'paid_invoice_amount_ttc': '600.00',
         'unpaid_invoice_amount_ttc': '0.00',
         'on_hold_invoice_amount_ttc': '50.00',
         'to_pay_amount_ttc': '50.00',
     }
-    # Morel: 260 in lot 02 + 80 in the project lot.
-    assert suppliers[scenario.s2]['planned_cost_ttc'] == '340.00'
+    # Morel: its 200 quote in lot 02; its invoices plan nothing.
+    assert suppliers[scenario.s2]['planned_cost_ttc'] == '200.00'
+    assert suppliers[scenario.s2]['invoiced_amount_ttc'] == '340.00'
     assert suppliers[scenario.s2]['to_pay_amount_ttc'] == '80.00'
     assert suppliers[scenario.s1]['quote_count'] == 5
     assert suppliers[scenario.s1]['invoice_count'] == 2
@@ -314,7 +319,7 @@ async def test_dashboard_overview_has_the_four_figures(
         'paid_invoice_amount_ttc',
         'to_pay_amount_ttc',
     }
-    assert overview['planned_cost_ttc'] == '1990.00'
+    assert overview['planned_cost_ttc'] == '1800.00'
     assert overview['invoiced_amount_ttc'] == '1140.00'
     assert overview['paid_invoice_amount_ttc'] == '860.00'
     assert overview['to_pay_amount_ttc'] == '280.00'

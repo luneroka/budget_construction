@@ -2,6 +2,7 @@ import type { ProjectTransactionRead } from '@/api/types'
 import type { Transaction } from '@/types'
 import { transactionToDomain } from '@/lib/apiAdapters'
 import { formatCurrency } from '@/lib/format'
+import { statusLabels } from '@/lib/statusLabels'
 
 export type QuickViewId =
   | 'all'
@@ -76,6 +77,59 @@ export function transactionDisplayTitle(
 
 export function lotLabel(lot: { code: string; designation: string }) {
   return `${lot.code} · ${lot.designation}`
+}
+
+export type TransactionSortField = 'date' | 'amount' | 'lot' | 'status'
+
+export type TransactionSort = {
+  field: TransactionSortField
+  direction: 'asc' | 'desc'
+}
+
+function statusSortLabel(transaction: Transaction) {
+  const status = getTransactionStatus(transaction)
+  return status ? (statusLabels[status] ?? status) : ''
+}
+
+function compareBy(
+  field: TransactionSortField,
+  left: Transaction,
+  right: Transaction,
+) {
+  if (field === 'amount') return left.amount_ttc - right.amount_ttc
+
+  if (field === 'lot') {
+    // By code then name, « 2 » before « 10 ».
+    const label = (transaction: Transaction) =>
+      lotLabel({
+        code: transaction.lot_code,
+        designation: transaction.lot_designation,
+      })
+    return label(left).localeCompare(label(right), 'fr', { numeric: true })
+  }
+
+  if (field === 'status') {
+    return statusSortLabel(left).localeCompare(statusSortLabel(right), 'fr')
+  }
+
+  return left.issued_date.localeCompare(right.issued_date)
+}
+
+export function sortTransactions(
+  rows: TransactionWorkspaceRow[],
+  { field, direction }: TransactionSort,
+): TransactionWorkspaceRow[] {
+  const sign = direction === 'asc' ? 1 : -1
+
+  return [...rows].sort(
+    ({ transaction: left }, { transaction: right }) =>
+      compareBy(field, left, right) * sign ||
+      // Inside one lot or status, the newest first.
+      (field === 'lot' || field === 'status'
+        ? compareBy('date', right, left)
+        : 0) ||
+      Number(right.id) - Number(left.id),
+  )
 }
 
 function buildSearchText({
