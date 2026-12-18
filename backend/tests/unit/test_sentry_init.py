@@ -43,9 +43,14 @@ def test_init_sentry_keeps_data_collection_minimal(sentry_initialized: None) -> 
     assert data_collection['user_info'] is False
     assert data_collection['cookies']['mode'] == 'off'
     assert data_collection['http_bodies'] == []
+    assert 'referer' in data_collection['http_headers']['request']['terms']
     assert data_collection['stack_frame_variables'] is False
     assert data_collection['database_query_data'] is False
     assert options['attach_stacktrace'] is False
     assert options['traces_sample_rate'] == 0.0
     assert 'logging' in client.integrations
-    assert {'security', 'uvicorn.access'} <= sentry_logging._IGNORED_LOGGERS_EVENTS
+    assert {
+        'security',
+        'uvicorn.access',
+        'slowapi',
+    } <= sentry_logging._IGNORED_LOGGERS_EVENTS

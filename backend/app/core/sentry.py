@@ -52,11 +52,13 @@ def init_sentry() -> None:
             # 2.x sent no cookies at all without send_default_pii.
             'cookies': {'mode': 'off'},
             # Headers are sent, minus credentials, cookies and client
-            # addresses (Sentry's own mapping of send_default_pii=False).
+            # addresses (Sentry's own mapping of send_default_pii=False),
+            # and minus Referer: it carries the full page URL on same-origin
+            # calls, including the reset page's ?token=.
             'http_headers': {
                 'request': {
                     'mode': 'denylist',
-                    'terms': ['forwarded', '-ip', 'remote-', 'via', '-user'],
+                    'terms': ['forwarded', '-ip', 'remote-', 'via', '-user', 'referer'],
                 },
             },
             'url_query_params': {
@@ -85,7 +87,9 @@ def init_sentry() -> None:
     # logs: `security` lines carry the client IP and, on failed logins,
     # the email; uvicorn access lines carry the client IP and land in the
     # trail of any event captured after the response started (an email
-    # sent from a background task).
+    # sent from a background task); slowapi names the client IP, its rate
+    # limit key, when a limit is exceeded.
     ignore_logger_for_events('security')
     ignore_logger_for_events('uvicorn.access')
+    ignore_logger_for_events('slowapi')
     logger.info('Sentry initialized for environment=%s', settings.app_environment)

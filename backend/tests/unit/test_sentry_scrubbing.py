@@ -4,8 +4,9 @@ init_sentry() runs for real here, with a transport that keeps the events
 instead of sending them. A request carrying a bearer token, a session
 cookie and a client address then fails the way an unexpected error does in
 production, and no captured event may contain any of those values, nor the
-email of the security line logged before the error. Every value is
-synthetic: addresses come from the documentation ranges.
+reset token in its Referer, nor the email of the security line logged
+before the error. Every value is synthetic: addresses come from the
+documentation ranges.
 """
 
 from collections.abc import Iterator
@@ -23,15 +24,24 @@ from sentry_sdk.integrations import logging as sentry_logging
 from sentry_sdk.transport import Transport
 
 from app.core import sentry as app_sentry
+from app.core.rate_limit import limiter
 from app.core.security_log import security_event
 from app.routers.auth import REFRESH_COOKIE_NAME
 
 BEARER_TOKEN = 'synthetic-bearer-5c1f0e9a7d'
 SESSION_COOKIE = 'synthetic-session-8b2d4a6e3f'
+RESET_TOKEN = 'synthetic-reset-3e7a1c9b2f'
 CLIENT_IP = '203.0.113.47'
 FORWARDED_IP = '198.51.100.23'
 EMAIL = 'synthetic.user@example.com'
-SYNTHETIC_VALUES = (BEARER_TOKEN, SESSION_COOKIE, CLIENT_IP, FORWARDED_IP, EMAIL)
+SYNTHETIC_VALUES = (
+    BEARER_TOKEN,
+    SESSION_COOKIE,
+    RESET_TOKEN,
+    CLIENT_IP,
+    FORWARDED_IP,
+    EMAIL,
+)
 
 USER_ID = '4242'
 BREADCRUMB_MESSAGE = 'Loaded project for the failing request'
@@ -128,6 +138,13 @@ def build_failing_app(capture_path: str) -> FastAPI:
             '1.1',
             200,
         )
+        # slowapi's own line, keyed on the client address, on its logger.
+        limiter.logger.warning(
+            'ratelimit %s (%s) exceeded at endpoint: %s',
+            '10 per 1 minute',
+            CLIENT_IP,
+            'projects.failing',
+        )
         raise RuntimeError(f'failed after {len(material)} and {len(incoming)}')
 
     return app
@@ -164,6 +181,8 @@ async def test_sentry_events_carry_no_credential_or_client_identity(
                 'Authorization': f'Bearer {BEARER_TOKEN}',
                 'Cookie': f'{REFRESH_COOKIE_NAME}={SESSION_COOKIE}',
                 'X-Forwarded-For': FORWARDED_IP,
+                # Same-origin calls send the full page URL.
+                'Referer': f'http://testserver/auth/reset-password?token={RESET_TOKEN}',
             },
         )
     assert response.status_code == 500
