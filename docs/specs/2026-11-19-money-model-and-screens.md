@@ -1,8 +1,8 @@
 # Spec: Coût prévu / Facturé / Payé / À payer, "Devis et factures", supplier form page, simpler dashboard
 
 > **Superseded on 2026-12-18** in part by
-> `docs/specs/2026-12-18-planned-cost-validated-quotes.md`: criteria 1, 3
-> and 10 no longer hold as written. Coût prévu is now the active validated
+> `docs/specs/2026-12-18-planned-cost-validated-quotes.md`: criteria 1, 3,
+> 4, 5 and 10 no longer hold as written. Coût prévu is now the active validated
 > quotes only (no max with the invoices), and « Devis validés » is gone
 > from the supplier figures and the Bilan card.
 
