@@ -371,6 +371,7 @@ export function TransactionsPage() {
   } = usePagination(
     sortedRows,
     `${activeQuickView}|${lotFilter}|${dateFilter}|${normalizedSearch}|${projectId}|${supplierFilter}|${typeFilter}`,
+    25,
   )
   const pageError =
     projectQuery.error ??
