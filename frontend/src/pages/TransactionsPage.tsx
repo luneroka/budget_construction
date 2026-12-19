@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowDown,
@@ -12,7 +12,10 @@ import {
 
 import { getApiErrorMessage } from '@/api/client'
 import { useProjectLotsQuery } from '@/api/lots'
-import { useProjectQuery } from '@/api/projects'
+import {
+  useProjectDashboardFinancialOverviewQuery,
+  useProjectQuery,
+} from '@/api/projects'
 import { useSuppliersQuery } from '@/api/suppliers'
 import { useProjectTransactionsQuery } from '@/api/transactions'
 import { DeleteTransactionDialog } from '@/components/budget/DeleteTransactionDialog'
@@ -48,24 +51,31 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { projectToDomain, suppliersToDomain } from '@/lib/apiAdapters'
+import {
+  decimalToNumber,
+  projectToDomain,
+  suppliersToDomain,
+} from '@/lib/apiAdapters'
 import { visibleLots } from '@/lib/lots'
 import {
+  amountCards,
   buildTransactionRow,
   getTransactionStatus,
   isInCurrentMonth,
   isWithinLastDays,
   lotLabel,
   matchesQuickView,
+  parseQuickView,
   quickViews,
   transactionDisplayTitle,
-  transactionTypeLabels,
+  transactionTotals,
+  type AmountCardId,
   type QuickViewId,
   type TransactionWorkspaceRow,
-  visibleQuickViews,
   sortTransactions,
   type TransactionSort,
   type TransactionSortField,
+  viewAfterCardPress,
 } from '@/lib/transactionWorkspace'
 import {
   formatDocumentPositionLabel,
@@ -79,12 +89,21 @@ import { useTransactionDocumentViewer } from '@/hooks/useTransactionDocumentView
 import type { Transaction } from '@/types'
 import { normalizeSearchText } from '@/lib/searchHighlight'
 
-type TransactionTypeFilter =
-  'all' | TransactionWorkspaceRow['transaction']['transaction_type']
 type DateFilter = 'all' | 'last_7_days' | 'last_30_days' | 'current_month'
-function isQuickViewId(value: string | null): value is QuickViewId {
-  return quickViews.some((view) => view.id === value)
-}
+
+// The sort buttons a phone shows above its stacked rows.
+const phoneSortFields: Array<[TransactionSortField, string]> = [
+  ['date', 'Date'],
+  ['type', 'Type'],
+  ['lot', 'Lot'],
+  ['amount', 'Montant'],
+  ['status', 'Statut'],
+]
+
+// The table's columns. A phone shows one stacked cell per row instead, so
+// each row's amount and status read without scrolling sideways.
+const COLUMN_COUNT = 8
+const desktopCell = 'hidden sm:table-cell'
 
 function matchesDateFilter(row: TransactionWorkspaceRow, filter: DateFilter) {
   if (filter === 'last_7_days') {
@@ -103,36 +122,37 @@ function matchesDateFilter(row: TransactionWorkspaceRow, filter: DateFilter) {
 }
 
 function TransactionTableMessage({
-  colSpan,
   className,
   message,
+  children,
 }: {
-  colSpan: number
   className?: string
   message: string
+  children?: ReactNode
 }) {
   return (
     <TableRow>
-      <TableCell colSpan={colSpan} className={className}>
+      <TableCell colSpan={COLUMN_COUNT} className={className}>
         {message}
+        {children}
       </TableCell>
     </TableRow>
   )
 }
 
-function SortableHeader({
+type SortProps = {
+  field: TransactionSortField
+  sort: TransactionSort
+  onSort: (field: TransactionSortField) => void
+}
+
+function SortButton({
   align = 'left',
   children,
   field,
   sort,
   onSort,
-}: {
-  align?: 'left' | 'right'
-  children: string
-  field: TransactionSortField
-  sort: TransactionSort
-  onSort: (field: TransactionSortField) => void
-}) {
+}: SortProps & { align?: 'left' | 'right'; children: string }) {
   const isActive = sort.field === field
   const Icon = !isActive
     ? ArrowUpDown
@@ -141,29 +161,101 @@ function SortableHeader({
       : ArrowDown
 
   return (
-    <TableHead
-      className={cn('whitespace-nowrap', align === 'right' && 'text-right')}
+    <button
+      type="button"
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-sm text-left font-semibold text-foreground transition-colors hover:text-gold',
+        align === 'right' && 'justify-end',
+      )}
+      onClick={() => onSort(field)}
     >
-      <button
-        type="button"
-        className={cn(
-          'inline-flex items-center gap-1.5 rounded-sm text-left font-semibold text-foreground transition-colors hover:text-gold',
-          align === 'right' && 'justify-end',
-        )}
-        onClick={() => onSort(field)}
-      >
+      {children}
+      <Icon className="h-3.5 w-3.5" aria-hidden />
+    </button>
+  )
+}
+
+function SortableHeader({
+  align = 'left',
+  children,
+  ...sortProps
+}: SortProps & { align?: 'left' | 'right'; children: string }) {
+  return (
+    <TableHead
+      className={cn(
+        desktopCell,
+        'whitespace-nowrap',
+        align === 'right' && 'text-right',
+      )}
+    >
+      <SortButton align={align} {...sortProps}>
         {children}
-        <Icon className="h-3.5 w-3.5" aria-hidden />
-      </button>
+      </SortButton>
     </TableHead>
+  )
+}
+
+function RowActions({
+  transaction,
+  isOpeningDocuments,
+  onOpenDocuments,
+  onReview,
+  onDelete,
+}: {
+  transaction: Transaction
+  isOpeningDocuments: boolean
+  onOpenDocuments: () => void
+  onReview: () => void
+  onDelete: () => void
+}) {
+  return (
+    <div className="inline-flex justify-end gap-1">
+      {transaction.document_state === 'attached' ? (
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={
+            transaction.document_count > 1
+              ? 'Voir les documents'
+              : 'Voir le document'
+          }
+          disabled={isOpeningDocuments}
+          onClick={onOpenDocuments}
+        >
+          {transaction.document_count > 1 ? (
+            <Files aria-hidden />
+          ) : (
+            <FileText aria-hidden />
+          )}
+        </Button>
+      ) : null}
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label="Voir la transaction"
+        onClick={onReview}
+      >
+        <Eye aria-hidden />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label="Supprimer la transaction"
+        onClick={onDelete}
+      >
+        <Trash2 aria-hidden />
+      </Button>
+    </div>
   )
 }
 
 export function TransactionsPage() {
   const projectId = useSelectedProjectId()
   const [searchParams, setSearchParams] = useSearchParams()
-  const quickViewParam = searchParams.get('quick_view')
+  const activeQuickView = parseQuickView(searchParams.get('quick_view'))
   const projectQuery = useProjectQuery(projectId)
+  // The Dashboard's own figures, never a sum made here (spec 2026-12-19).
+  const overviewQuery = useProjectDashboardFinancialOverviewQuery(projectId)
   const transactionsQuery = useProjectTransactionsQuery(projectId)
   const suppliersQuery = useSuppliersQuery({ enabled: projectId !== null })
   const lotsQuery = useProjectLotsQuery(projectId)
@@ -175,16 +267,12 @@ export function TransactionsPage() {
     () => (projectQuery.data ? projectToDomain(projectQuery.data) : null),
     [projectQuery.data],
   )
-  const [activeQuickView, setActiveQuickView] = useState<QuickViewId>(() =>
-    isQuickViewId(quickViewParam) ? quickViewParam : 'all',
-  )
   const [search, setSearch] = useState('')
-  const [typeFilter, setTypeFilter] = useState<TransactionTypeFilter>('all')
   const [lotFilter, setLotFilter] = useState('all')
   const [supplierFilter, setSupplierFilter] = useState('all')
   const [dateFilter, setDateFilter] = useState<DateFilter>('all')
 
-  // The Type / Fournisseur / Date selects are hidden for now to
+  // The Fournisseur / Date selects are hidden for now to
   // steer people to the search bar, but the row is kept in the tree rather than
   // deleted: flip this to true to get it back exactly as it was. The filter
   // state above stays at 'all' while hidden, so results are unaffected. The
@@ -222,13 +310,6 @@ export function TransactionsPage() {
         }
 
         if (
-          typeFilter !== 'all' &&
-          row.transaction.transaction_type !== typeFilter
-        ) {
-          return false
-        }
-
-        if (
           lotFilter !== 'all' &&
           String(row.transaction.lot_id) !== lotFilter
         ) {
@@ -249,14 +330,7 @@ export function TransactionsPage() {
 
         return matchesDateFilter(row, dateFilter)
       }),
-    [
-      dateFilter,
-      lotFilter,
-      normalizedSearch,
-      supplierFilter,
-      transactionRows,
-      typeFilter,
-    ],
+    [dateFilter, lotFilter, normalizedSearch, supplierFilter, transactionRows],
   )
   const quickViewCounts = useMemo(
     () =>
@@ -280,6 +354,16 @@ export function TransactionsPage() {
     () => sortTransactions(filteredRows, sort),
     [filteredRows, sort],
   )
+  const totals = useMemo(() => transactionTotals(filteredRows), [filteredRows])
+  const overview = overviewQuery.data
+  const cardAmounts: Record<AmountCardId, number> | null = overview
+    ? {
+        planned: decimalToNumber(overview.planned_cost_ttc),
+        invoiced: decimalToNumber(overview.invoiced_amount_ttc),
+        paid: decimalToNumber(overview.paid_invoice_amount_ttc),
+        to_pay: decimalToNumber(overview.to_pay_amount_ttc),
+      }
+    : null
   // Every lot that holds a transaction, in the project's lot order.
   const lotOptions = useMemo(() => {
     const usedLotIds = new Set(
@@ -310,16 +394,13 @@ export function TransactionsPage() {
     }
   }, [transactionRows])
 
+  // A lot or a search of one project means nothing in another.
   useEffect(() => {
-    const nextQuickView = isQuickViewId(quickViewParam) ? quickViewParam : 'all'
-
-    if (nextQuickView !== activeQuickView) {
-      setActiveQuickView(nextQuickView)
-    }
-  }, [activeQuickView, quickViewParam])
+    setLotFilter('all')
+    setSearch('')
+  }, [projectId])
 
   function selectQuickView(quickView: QuickViewId) {
-    setActiveQuickView(quickView)
     setSearchParams((current) => {
       const next = new URLSearchParams(current)
       if (quickView === 'all') {
@@ -329,6 +410,20 @@ export function TransactionsPage() {
       }
       return next
     })
+  }
+
+  // A card lists exactly the rows behind its amount, so it clears lot and
+  // search; pressed again, it goes back to « Tous ».
+  function pressAmountCard(cardView: QuickViewId) {
+    setLotFilter('all')
+    setSearch('')
+    selectQuickView(viewAfterCardPress(activeQuickView, cardView))
+  }
+
+  function showEverything() {
+    setLotFilter('all')
+    setSearch('')
+    selectQuickView('all')
   }
 
   const {
@@ -342,7 +437,7 @@ export function TransactionsPage() {
     totalCount,
   } = usePagination(
     sortedRows,
-    `${activeQuickView}|${lotFilter}|${dateFilter}|${normalizedSearch}|${projectId}|${supplierFilter}|${typeFilter}`,
+    `${activeQuickView}|${lotFilter}|${dateFilter}|${normalizedSearch}|${projectId}|${supplierFilter}`,
   )
   const pageError =
     projectQuery.error ??
@@ -359,9 +454,11 @@ export function TransactionsPage() {
     (projectQuery.isFetching ||
       transactionsQuery.isFetching ||
       suppliersQuery.isFetching)
-  const transactionCountLabel = `${sortedRows.length} transaction${
-    sortedRows.length > 1 ? 's' : ''
-  }`
+  const totalLineItems = [
+    { label: 'Devis validés', group: totals.validatedQuotes },
+    { label: 'Autres devis', group: totals.otherQuotes },
+    { label: 'Factures', group: totals.invoices },
+  ].filter((item) => item.group.count > 0)
 
   function retryQueries() {
     void projectQuery.refetch()
@@ -382,7 +479,8 @@ export function TransactionsPage() {
     setSort((current) => {
       if (current.field !== field) {
         // Text columns start at A, dates and amounts at the largest.
-        const isText = field === 'lot' || field === 'status'
+        // Type starts with the devis.
+        const isText = field === 'type' || field === 'lot' || field === 'status'
         return { field, direction: isText ? 'asc' : 'desc' }
       }
 
@@ -424,7 +522,6 @@ export function TransactionsPage() {
     if (isLoading) {
       return (
         <TransactionTableMessage
-          colSpan={8}
           className="py-8 text-center text-muted-foreground"
           message="Chargement des devis et factures..."
         />
@@ -434,9 +531,17 @@ export function TransactionsPage() {
     if (pageError) {
       return (
         <TransactionTableMessage
-          colSpan={8}
           className="py-8 text-center text-destructive"
           message="Impossible de charger les devis et factures."
+        />
+      )
+    }
+
+    if (transactionRows.length === 0) {
+      return (
+        <TransactionTableMessage
+          className="py-8 text-center text-muted-foreground"
+          message="Aucun devis ni facture enregistré."
         />
       )
     }
@@ -444,30 +549,44 @@ export function TransactionsPage() {
     if (paginatedRows.length === 0) {
       return (
         <TransactionTableMessage
-          colSpan={8}
           className="py-8 text-center text-muted-foreground"
-          message={
-            search.trim()
-              ? 'Aucun devis ni facture ne correspond à la recherche.'
-              : 'Aucun devis ni facture enregistré.'
-          }
-        />
+          message="Aucun devis ni facture pour ces filtres."
+        >
+          <div className="mt-3">
+            <Button size="sm" variant="outline" onClick={showEverything}>
+              Tout afficher
+            </Button>
+          </div>
+        </TransactionTableMessage>
       )
     }
 
     return paginatedRows.map(({ transaction }) => {
       const status = getTransactionStatus(transaction)
       const context = { transaction }
+      const lot = lotLabel({
+        code: transaction.lot_code,
+        designation: transaction.lot_designation,
+      })
+      const actions = (
+        <RowActions
+          transaction={transaction}
+          isOpeningDocuments={openingDocumentsTransactionId === transaction.id}
+          onOpenDocuments={() => void openTransactionDocumentsViewer(context)}
+          onReview={() => setTransactionReview({ context })}
+          onDelete={() => setTransactionDelete(context)}
+        />
+      )
 
       return (
         <TableRow key={transaction.id} dense>
-          <TableCell className="whitespace-nowrap">
+          <TableCell className={cn(desktopCell, 'whitespace-nowrap')}>
             {formatDate(transaction.issued_date)}
           </TableCell>
-          <TableCell className="whitespace-nowrap">
+          <TableCell className={cn(desktopCell, 'whitespace-nowrap')}>
             <StatusBadge status={transaction.transaction_type} />
           </TableCell>
-          <TableCell className="min-w-44">
+          <TableCell className={cn(desktopCell, 'min-w-44')}>
             <div className="font-medium">
               {transactionDisplayTitle(transaction)}
             </div>
@@ -477,69 +596,67 @@ export function TransactionsPage() {
               </div>
             ) : null}
           </TableCell>
-          <TableCell className="min-w-40 font-medium">
+          <TableCell className={cn(desktopCell, 'min-w-40 font-medium')}>
             <SupplierLink
               supplierId={transaction.supplier_id}
               name={transaction.supplier_name}
             />
           </TableCell>
-          <TableCell className="min-w-44">
+          <TableCell className={cn(desktopCell, 'min-w-44')}>
             <Link
               to={`/lots/${transaction.lot_id}`}
               className="underline-offset-4 hover:text-gold hover:underline"
             >
-              {lotLabel({
-                code: transaction.lot_code,
-                designation: transaction.lot_designation,
-              })}
+              {lot}
             </Link>
           </TableCell>
-          <TableCell className="whitespace-nowrap text-right font-medium">
+          <TableCell
+            className={cn(
+              desktopCell,
+              'whitespace-nowrap text-right font-medium',
+            )}
+          >
             {formatCurrency(transaction.amount_ttc)}
           </TableCell>
-          <TableCell className="whitespace-nowrap">
+          <TableCell className={cn(desktopCell, 'whitespace-nowrap')}>
             {status ? <StatusBadge status={status} /> : null}
           </TableCell>
-          <TableCell className="whitespace-nowrap text-right">
+          <TableCell
+            className={cn(desktopCell, 'whitespace-nowrap text-right')}
+          >
             {/* Right-aligned so the rail keeps its position whether or not the
                 documents icon is there, matching the lot page's supplier
                 table. */}
-            <div className="inline-flex justify-end gap-1">
-              {transaction.document_state === 'attached' ? (
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={
-                    transaction.document_count > 1
-                      ? 'Voir les documents'
-                      : 'Voir le document'
-                  }
-                  disabled={openingDocumentsTransactionId === transaction.id}
-                  onClick={() => void openTransactionDocumentsViewer(context)}
-                >
-                  {transaction.document_count > 1 ? (
-                    <Files aria-hidden />
-                  ) : (
-                    <FileText aria-hidden />
-                  )}
-                </Button>
-              ) : null}
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Voir la transaction"
-                onClick={() => setTransactionReview({ context })}
-              >
-                <Eye aria-hidden />
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Supprimer la transaction"
-                onClick={() => setTransactionDelete(context)}
-              >
-                <Trash2 aria-hidden />
-              </Button>
+            {actions}
+          </TableCell>
+          {/* A phone: libellé and amount, then type, status and actions,
+              then date, supplier and lot. */}
+          <TableCell className="sm:hidden">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-medium">
+                  {transactionDisplayTitle(transaction)}
+                </div>
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                  {[
+                    formatDate(transaction.issued_date),
+                    transaction.supplier_name,
+                    lot,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </div>
+              <div className="shrink-0 whitespace-nowrap text-right font-medium">
+                {formatCurrency(transaction.amount_ttc)}
+              </div>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                <StatusBadge status={transaction.transaction_type} />
+                {status ? <StatusBadge status={status} /> : null}
+              </div>
+              {actions}
             </div>
           </TableCell>
         </TableRow>
@@ -568,14 +685,70 @@ export function TransactionsPage() {
         description="Vue chronologique de tous les devis et factures du projet."
       />
 
+      {/* The Dashboard's four amounts, each listing the rows behind it. They
+          never follow the filters: the total line does. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {amountCards.map((card) => {
+          const isSelected = activeQuickView === card.view
+
+          return (
+            <button
+              key={card.id}
+              type="button"
+              aria-pressed={isSelected}
+              className={cn(
+                'rounded-lg border bg-card px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                isSelected
+                  ? 'border-gold bg-gold/10'
+                  : 'border-border hover:bg-muted/50',
+              )}
+              onClick={() => pressAmountCard(card.view)}
+            >
+              <span className="block text-xs text-muted-foreground">
+                {card.label}
+              </span>
+              <span className="mt-1 block text-xl font-semibold text-foreground tabular-nums">
+                {cardAmounts ? (
+                  formatCurrency(cardAmounts[card.id])
+                ) : overviewQuery.isError ? (
+                  '—'
+                ) : (
+                  // Loading: a placeholder, never 0 € as if it were real.
+                  <span className="inline-block h-6 w-24 animate-pulse rounded bg-muted align-middle" />
+                )}
+              </span>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {card.explanation}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {overviewQuery.isError && !cardAmounts ? (
+        <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          Impossible de charger les montants du projet.
+          <Button
+            className="ml-3"
+            size="sm"
+            variant="outline"
+            onClick={() => void overviewQuery.refetch()}
+          >
+            Réessayer
+          </Button>
+        </div>
+      ) : null}
+
       <div className="mt-4 flex flex-wrap gap-1.5">
-        {visibleQuickViews.map((view) => {
+        {quickViews.map((view) => {
           const isActive = activeQuickView === view.id
 
           return (
             <Button
               key={view.id}
+              size="xs"
               variant={isActive ? 'gold' : 'outline'}
+              aria-pressed={isActive}
               onClick={() => selectQuickView(view.id)}
             >
               {view.label}
@@ -588,29 +761,7 @@ export function TransactionsPage() {
       </div>
 
       {showSecondaryFilters ? (
-        <div className="mt-2 grid gap-2 bg-muted/15 py-2 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1">
-            <label
-              className="text-xs font-medium text-muted-foreground"
-              htmlFor="transactions-type-filter"
-            >
-              Type
-            </label>
-            <Select
-              id="transactions-type-filter"
-              value={typeFilter}
-              onChange={(event) =>
-                setTypeFilter(event.target.value as TransactionTypeFilter)
-              }
-            >
-              <option value="all">Tous les types</option>
-              {Object.entries(transactionTypeLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </div>
+        <div className="mt-2 grid gap-2 bg-muted/15 py-2 sm:grid-cols-2">
           <div className="space-y-1">
             <label
               className="text-xs font-medium text-muted-foreground"
@@ -692,23 +843,37 @@ export function TransactionsPage() {
             </Select>
           }
           actions={
-            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span className="whitespace-nowrap">{transactionCountLabel}</span>
-              <Select
-                className="w-24"
-                aria-label="Devis et factures par page"
-                value={String(pageSize)}
-                onChange={(event) => setPageSize(Number(event.target.value))}
-              >
-                {paginationPageSizeOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option} / p.
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Select
+              className="w-24"
+              aria-label="Devis et factures par page"
+              value={String(pageSize)}
+              onChange={(event) => setPageSize(Number(event.target.value))}
+            >
+              {paginationPageSizeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option} / p.
+                </option>
+              ))}
+            </Select>
           }
         />
+        {/* What is listed, on every page: devis and factures are summed
+            apart, never together. Hidden while loading or after a failure. */}
+        {!isLoading && !pageError && totals.count > 0 ? (
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {totals.count} {totals.count > 1 ? 'lignes' : 'ligne'}
+            </span>
+            {totalLineItems.map((item) => (
+              <span key={item.label} className="whitespace-nowrap">
+                {item.label} :{' '}
+                <span className="font-medium text-foreground tabular-nums">
+                  {formatCurrency(item.group.totalTtc)}
+                </span>
+              </span>
+            ))}
+          </div>
+        ) : null}
         {isRefreshing ? (
           <div className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
             Actualisation des devis et factures...
@@ -720,9 +885,15 @@ export function TransactionsPage() {
               <SortableHeader field="date" sort={sort} onSort={updateSort}>
                 Date
               </SortableHeader>
-              <TableHead className="whitespace-nowrap">Type</TableHead>
-              <TableHead className="whitespace-nowrap">Libellé</TableHead>
-              <TableHead className="whitespace-nowrap">Fournisseur</TableHead>
+              <SortableHeader field="type" sort={sort} onSort={updateSort}>
+                Type
+              </SortableHeader>
+              <TableHead className={cn(desktopCell, 'whitespace-nowrap')}>
+                Libellé
+              </TableHead>
+              <TableHead className={cn(desktopCell, 'whitespace-nowrap')}>
+                Fournisseur
+              </TableHead>
               <SortableHeader field="lot" sort={sort} onSort={updateSort}>
                 Lot
               </SortableHeader>
@@ -737,8 +908,24 @@ export function TransactionsPage() {
               <SortableHeader field="status" sort={sort} onSort={updateSort}>
                 Statut
               </SortableHeader>
-              <TableHead className="text-right whitespace-nowrap">
+              <TableHead
+                className={cn(desktopCell, 'text-right whitespace-nowrap')}
+              >
                 Actions
+              </TableHead>
+              <TableHead className="sm:hidden">
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {phoneSortFields.map(([field, label]) => (
+                    <SortButton
+                      key={field}
+                      field={field}
+                      sort={sort}
+                      onSort={updateSort}
+                    >
+                      {label}
+                    </SortButton>
+                  ))}
+                </div>
               </TableHead>
             </TableRow>
           </TableHeader>
