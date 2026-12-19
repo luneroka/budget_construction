@@ -10,7 +10,7 @@ export type ButtonVariant =
   | 'gold'
   | 'destructiveOutline'
 
-export type ButtonSize = 'default' | 'sm' | 'lg' | 'icon' | 'icon-sm'
+export type ButtonSize = 'default' | 'sm' | 'xs' | 'lg' | 'icon' | 'icon-sm'
 
 const variantClasses: Record<ButtonVariant, string> = {
   default: 'bg-primary text-primary-foreground hover:bg-primary/90',
@@ -34,10 +34,13 @@ const variantClasses: Record<ButtonVariant, string> = {
 }
 
 // Text size follows the button's size: 16px on the normal 40px button,
-// 14px on the small one, which is for dense rows (tables, lists).
+// 14px on the small one, which is for dense rows (tables, lists). `xs` (32px,
+// 14px) is only for the quick view pills of « Devis et factures », an approved
+// exception to 40px filter chips (UI review §2).
 const sizeClasses: Record<ButtonSize, string> = {
   default: 'h-10 px-4 py-2 text-base',
   sm: 'h-9 px-3 text-sm',
+  xs: 'h-8 px-3 text-sm',
   lg: 'h-11 px-8 text-base',
   icon: 'h-10 w-10',
   'icon-sm': 'h-9 w-9',
