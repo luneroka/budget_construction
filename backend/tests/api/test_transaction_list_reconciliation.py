@@ -1,5 +1,5 @@
 """« Devis et factures » lists the rows behind each Dashboard amount (spec
-2026-12-19, criteria 2, 3 and 11).
+2026-12-19, criteria 2, 3, 20 and 21).
 
 The page picks the rows of each amount from the transaction list, apart from
 the engine. These are its rules (`frontend/src/lib/transactionWorkspace.ts`,
@@ -230,3 +230,18 @@ async def test_pending_quotes_count_the_dashboard_widget(
         and row['quote_status'] in ('to_confirm', 'to_negotiate')
     ]
     assert len(pending) == widget['count'] == 2
+
+
+async def test_invoices_to_pay_count_the_dashboard_widget(
+    client: AsyncClient, scenario: Scenario
+) -> None:
+    listed = await _get(client, scenario.first, 'transactions/')
+    widget = await _get(client, scenario.first, 'dashboard/widgets/unpaid-invoices')
+
+    # « Factures à payer » lists the rows of À payer: unpaid and on hold.
+    to_pay = [row for row in listed if AMOUNT_RULES['to_pay_amount_ttc'](row)]
+    assert widget['count'] == len(to_pay) == 5
+    assert {item['invoice_status'] for item in widget['items']} == {
+        'unpaid',
+        'on_hold',
+    }
