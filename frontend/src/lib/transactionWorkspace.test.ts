@@ -436,6 +436,10 @@ describe('parseQuickView', () => {
   it('opens « Tous » for nothing or anything unknown', () => {
     expect(parseQuickView(null)).toBe('all')
     expect(parseQuickView('recent')).toBe('all')
+    // Not a property every object has.
+    expect(parseQuickView('toString')).toBe('all')
+    expect(parseQuickView('constructor')).toBe('all')
+    expect(parseQuickView('__proto__')).toBe('all')
   })
 })
 

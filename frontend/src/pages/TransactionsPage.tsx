@@ -780,9 +780,13 @@ export function TransactionsPage() {
                   label: (
                     <>
                       {choice.label}
-                      <span className="ml-1.5 tabular-nums opacity-70">
-                        {statusCounts.get(choice.view) ?? 0}
-                      </span>
+                      {/* No count while loading or after a failure: never a
+                          0 that is not real. */}
+                      {!isLoading && !pageError ? (
+                        <span className="ml-1.5 tabular-nums opacity-70">
+                          {statusCounts.get(choice.view) ?? 0}
+                        </span>
+                      ) : null}
                     </>
                   ),
                 }))}

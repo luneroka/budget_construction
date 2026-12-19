@@ -104,7 +104,10 @@ const formerQuickViewIds: Record<string, QuickViewId> = {
 export function parseQuickView(value: string | null): QuickViewId {
   if (value === null) return 'all'
   if (quickViewIds.has(value)) return value as QuickViewId
-  return formerQuickViewIds[value] ?? 'all'
+  // Own keys only: `toString` or `constructor` must not read the prototype.
+  return Object.hasOwn(formerQuickViewIds, value)
+    ? formerQuickViewIds[value]
+    : 'all'
 }
 
 export function quickViewPath(view: QuickViewId) {
