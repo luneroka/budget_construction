@@ -5,9 +5,10 @@ import { formatCurrency } from '@/lib/format'
 import { QUOTES_AND_INVOICES_PATH } from '@/lib/legacyRoutes'
 import { statusLabels } from '@/lib/statusLabels'
 
-// The views of « Devis et factures », one selected at a time, kept in the URL
-// as `?quick_view=`. The six pills, then the three views only an amount card
-// selects (« Facturé » is the « Toutes les factures » pill's view).
+// What « Devis et factures » lists: a Type and a Statut, or « Documents
+// manquants » (reached from the Dashboard only), kept in the URL as
+// `?quick_view=`. Choosing a Type resets its Statut to « Tous »/« Toutes »,
+// so each Type-Statut pair is one view.
 //
 // This module is where the page decides which rows sit behind each Dashboard
 // amount (spec 2026-12-19, decision 1): it must follow the financial engine's
@@ -16,13 +17,15 @@ import { statusLabels } from '@/lib/statusLabels'
 export type QuickViewId =
   | 'all'
   | 'all_quotes'
-  | 'all_invoices'
-  | 'pending_quotes'
-  | 'unpaid_invoices'
-  | 'missing_documents'
   | 'validated_quotes'
+  | 'pending_quotes'
+  | 'rejected_quotes'
+  | 'all_invoices'
   | 'paid_invoices'
   | 'invoices_to_pay'
+  | 'missing_documents'
+
+export type TypeChoice = 'all' | 'quote' | 'invoice'
 
 export type TransactionWorkspaceRow = {
   transaction: Transaction
@@ -30,14 +33,43 @@ export type TransactionWorkspaceRow = {
   searchText: string
 }
 
-export const quickViews: Array<{ id: QuickViewId; label: string }> = [
-  { id: 'all', label: 'Tous' },
-  { id: 'all_quotes', label: 'Tous les devis' },
-  { id: 'all_invoices', label: 'Toutes les factures' },
-  { id: 'pending_quotes', label: 'Devis en attente' },
-  { id: 'unpaid_invoices', label: 'Factures impayées' },
-  { id: 'missing_documents', label: 'Documents manquants' },
+// The Type control; each choice opens its Statut « Tous »/« Toutes ».
+export const typeChoices: Array<{
+  value: TypeChoice
+  label: string
+  view: QuickViewId
+}> = [
+  { value: 'all', label: 'Tous', view: 'all' },
+  { value: 'quote', label: 'Devis', view: 'all_quotes' },
+  { value: 'invoice', label: 'Factures', view: 'all_invoices' },
 ]
+
+// The Statut control of each Type; « Tous » has none.
+export const statusChoices: Record<
+  Exclude<TypeChoice, 'all'>,
+  Array<{ view: QuickViewId; label: string }>
+> = {
+  quote: [
+    { view: 'all_quotes', label: 'Tous' },
+    { view: 'validated_quotes', label: 'Validés' },
+    { view: 'pending_quotes', label: 'En attente' },
+    { view: 'rejected_quotes', label: 'Rejetés' },
+  ],
+  invoice: [
+    { view: 'all_invoices', label: 'Toutes' },
+    { view: 'paid_invoices', label: 'Payées' },
+    { view: 'invoices_to_pay', label: 'À payer' },
+  ],
+}
+
+// The Type a view belongs to; « Documents manquants » shows « Tous ».
+export function typeOfView(view: QuickViewId): TypeChoice {
+  if (statusChoices.quote.some((choice) => choice.view === view)) return 'quote'
+  if (statusChoices.invoice.some((choice) => choice.view === view)) {
+    return 'invoice'
+  }
+  return 'all'
+}
 
 export type AmountCardId = 'planned' | 'invoiced' | 'paid' | 'to_pay'
 
@@ -45,44 +77,27 @@ export type AmountCardId = 'planned' | 'invoiced' | 'paid' | 'to_pay'
 export const amountCards: Array<{
   id: AmountCardId
   label: string
-  explanation: string
   view: QuickViewId
 }> = [
-  {
-    id: 'planned',
-    label: 'Coût prévu',
-    explanation: 'Devis validés',
-    view: 'validated_quotes',
-  },
-  {
-    id: 'invoiced',
-    label: 'Facturé',
-    explanation: 'Toutes les factures',
-    view: 'all_invoices',
-  },
-  {
-    id: 'paid',
-    label: 'Payé',
-    explanation: 'Factures payées',
-    view: 'paid_invoices',
-  },
-  {
-    id: 'to_pay',
-    label: 'À payer',
-    explanation: 'Factures impayées ou en attente',
-    view: 'invoices_to_pay',
-  },
+  { id: 'planned', label: 'Coût prévu', view: 'validated_quotes' },
+  { id: 'invoiced', label: 'Facturé', view: 'all_invoices' },
+  { id: 'paid', label: 'Payé', view: 'paid_invoices' },
+  { id: 'to_pay', label: 'À payer', view: 'invoices_to_pay' },
 ]
 
 const quickViewIds = new Set<string>([
-  ...quickViews.map((view) => view.id),
-  ...amountCards.map((card) => card.view),
+  'all',
+  'missing_documents',
+  ...statusChoices.quote.map((choice) => choice.view),
+  ...statusChoices.invoice.map((choice) => choice.view),
 ])
 
-// Links made before « Devis en attente » took in « Devis à négocier ».
+// Links made before the Type and Statut filters, the Dashboard's included.
 const formerQuickViewIds: Record<string, QuickViewId> = {
+  unpaid_invoices: 'invoices_to_pay',
   quotes_to_confirm: 'pending_quotes',
   quotes_to_negotiate: 'pending_quotes',
+  quotes_rejected: 'rejected_quotes',
 }
 
 // The view a `?quick_view=` value opens; anything unknown opens « Tous ».
@@ -277,34 +292,35 @@ export function matchesQuickView(
   switch (quickView) {
     case 'all_quotes':
       return isQuote
-    // « Facturé »: every invoice, whatever its status.
-    case 'all_invoices':
-      return isInvoice
-    // The Dashboard widget « Devis en attente »: to confirm or to negotiate.
+    // « Coût prévu »
+    case 'validated_quotes':
+      return isQuote && transaction.quote_status === 'validated'
+    // What is left to validate, « À négocier » included: the Dashboard widget
+    // « Devis en attente ».
     case 'pending_quotes':
       return (
         isQuote &&
         (transaction.quote_status === 'to_confirm' ||
           transaction.quote_status === 'to_negotiate')
       )
-    // Not « À payer »: invoices on hold are left out.
-    case 'unpaid_invoices':
-      return isInvoice && transaction.invoice_status === 'unpaid'
-    case 'missing_documents':
-      return transaction.document_state === 'missing'
-    // « Coût prévu »
-    case 'validated_quotes':
-      return isQuote && transaction.quote_status === 'validated'
+    case 'rejected_quotes':
+      return isQuote && transaction.quote_status === 'rejected'
+    // « Facturé »: every invoice, whatever its status.
+    case 'all_invoices':
+      return isInvoice
     // « Payé »
     case 'paid_invoices':
       return isInvoice && transaction.invoice_status === 'paid'
-    // « À payer »
+    // « À payer », and the Dashboard widget « Factures à payer »: unpaid and
+    // on hold.
     case 'invoices_to_pay':
       return (
         isInvoice &&
         (transaction.invoice_status === 'unpaid' ||
           transaction.invoice_status === 'on_hold')
       )
+    case 'missing_documents':
+      return transaction.document_state === 'missing'
     case 'all':
       return true
   }

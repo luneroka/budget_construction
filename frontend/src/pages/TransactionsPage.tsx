@@ -35,13 +35,13 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { SupplierLink } from '@/components/suppliers/SupplierLink'
 import { PaginationFooter } from '@/components/shared/PaginationFooter'
-import { TableToolbar } from '@/components/shared/TableToolbar'
 import {
   paginationPageSizeOptions,
   usePagination,
 } from '@/components/shared/usePagination'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select } from '@/components/ui/select'
 import {
   Table,
@@ -66,9 +66,12 @@ import {
   lotLabel,
   matchesQuickView,
   parseQuickView,
-  quickViews,
+  statusChoices,
   transactionDisplayTitle,
   transactionTotals,
+  typeChoices,
+  typeOfView,
+  type TypeChoice,
   type AmountCardId,
   type QuickViewId,
   type TransactionWorkspaceRow,
@@ -332,17 +335,23 @@ export function TransactionsPage() {
       }),
     [dateFilter, lotFilter, normalizedSearch, supplierFilter, transactionRows],
   )
-  const quickViewCounts = useMemo(
+  const activeType = typeOfView(activeQuickView)
+  const activeStatusChoices =
+    activeType === 'all' ? null : statusChoices[activeType]
+  // Each Statut choice's count, under the lot and the search.
+  const statusCounts = useMemo(
     () =>
-      Object.fromEntries(
-        quickViews.map((view) => [
-          view.id,
-          secondaryFilteredRows.filter((row) => matchesQuickView(row, view.id))
-            .length,
+      new Map(
+        (activeStatusChoices ?? []).map((choice) => [
+          choice.view,
+          secondaryFilteredRows.filter((row) =>
+            matchesQuickView(row, choice.view),
+          ).length,
         ]),
-      ) as Record<QuickViewId, number>,
-    [secondaryFilteredRows],
+      ),
+    [activeStatusChoices, secondaryFilteredRows],
   )
+  const isMissingDocuments = activeQuickView === 'missing_documents'
   const filteredRows = useMemo(
     () =>
       secondaryFilteredRows.filter((row) =>
@@ -418,6 +427,12 @@ export function TransactionsPage() {
     setLotFilter('all')
     setSearch('')
     selectQuickView(viewAfterCardPress(activeQuickView, cardView))
+  }
+
+  // A Type opens its Statut « Tous »/« Toutes »; lot and search stay.
+  function chooseType(type: TypeChoice) {
+    const choice = typeChoices.find((candidate) => candidate.value === type)
+    if (choice) selectQuickView(choice.view)
   }
 
   function showEverything() {
@@ -717,9 +732,6 @@ export function TransactionsPage() {
                   <span className="inline-block h-6 w-24 animate-pulse rounded bg-muted align-middle" />
                 )}
               </span>
-              <span className="mt-1 block text-xs text-muted-foreground">
-                {card.explanation}
-              </span>
             </button>
           )
         })}
@@ -739,25 +751,58 @@ export function TransactionsPage() {
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {quickViews.map((view) => {
-          const isActive = activeQuickView === view.id
-
-          return (
-            <Button
-              key={view.id}
-              size="xs"
-              variant={isActive ? 'gold' : 'outline'}
-              aria-pressed={isActive}
-              onClick={() => selectQuickView(view.id)}
-            >
-              {view.label}
-              <Badge variant={isActive ? 'default' : 'muted'}>
-                {quickViewCounts[view.id] ?? 0}
-              </Badge>
-            </Button>
-          )
-        })}
+      {/* Row 1: Type, then the lot on the right; row 2: Statut, then the
+          search. A phone stacks Type, Statut, lot and search. */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <SegmentedControl
+          aria-label="Type"
+          className="w-full sm:col-start-1 sm:row-start-1 sm:w-auto sm:justify-self-start [&>button]:flex-1 sm:[&>button]:flex-none"
+          value={activeType}
+          options={typeChoices.map((choice) => ({
+            value: choice.value,
+            label: choice.label,
+          }))}
+          onChange={chooseType}
+        />
+        {activeStatusChoices ? (
+          <SegmentedControl
+            aria-label="Statut"
+            className="w-full sm:col-start-1 sm:row-start-2 sm:w-auto sm:justify-self-start [&>button]:flex-1 sm:[&>button]:flex-none"
+            value={activeQuickView}
+            options={activeStatusChoices.map((choice) => ({
+              value: choice.view,
+              label: (
+                <>
+                  {choice.label}
+                  <span className="ml-1.5 tabular-nums opacity-70">
+                    {statusCounts.get(choice.view) ?? 0}
+                  </span>
+                </>
+              ),
+            }))}
+            onChange={selectQuickView}
+          />
+        ) : null}
+        <Select
+          className="w-full sm:col-start-2 sm:row-start-1 sm:w-72"
+          aria-label="Filtrer par lot"
+          value={lotFilter}
+          onChange={(event) => setLotFilter(event.target.value)}
+        >
+          <option value="all">Tous les lots</option>
+          {lotOptions.map((lot) => (
+            <option key={lot.id} value={String(lot.id)}>
+              {lotLabel(lot)}
+            </option>
+          ))}
+        </Select>
+        <Input
+          className="w-full sm:col-start-2 sm:row-start-2 sm:w-72"
+          aria-label="Rechercher"
+          value={search}
+          placeholder="Rechercher libellé, référence, fournisseur, lot, montant..."
+          onChange={(event) => setSearch(event.target.value)}
+        />
       </div>
 
       {showSecondaryFilters ? (
@@ -822,48 +867,18 @@ export function TransactionsPage() {
         </div>
       ) : null}
 
-      <div className="mt-6 overflow-hidden rounded-lg border border-border bg-card">
-        <TableToolbar
-          searchValue={search}
-          searchPlaceholder="Rechercher libellé, référence, fournisseur, lot, montant..."
-          onSearchChange={setSearch}
-          leading={
-            <Select
-              className="w-full sm:w-56 sm:shrink-0"
-              aria-label="Filtrer par lot"
-              value={lotFilter}
-              onChange={(event) => setLotFilter(event.target.value)}
-            >
-              <option value="all">Tous les lots</option>
-              {lotOptions.map((lot) => (
-                <option key={lot.id} value={String(lot.id)}>
-                  {lotLabel(lot)}
-                </option>
-              ))}
-            </Select>
-          }
-          actions={
-            <Select
-              className="w-24"
-              aria-label="Devis et factures par page"
-              value={String(pageSize)}
-              onChange={(event) => setPageSize(Number(event.target.value))}
-            >
-              {paginationPageSizeOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option} / p.
-                </option>
-              ))}
-            </Select>
-          }
-        />
+      <div className="mt-4 overflow-hidden rounded-lg border border-border bg-card">
         {/* What is listed, on every page: devis and factures are summed
             apart, never together. Hidden while loading or after a failure. */}
-        {!isLoading && !pageError && totals.count > 0 ? (
+        {!isLoading &&
+        !pageError &&
+        (totals.count > 0 || isMissingDocuments) ? (
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">
-              {totals.count} {totals.count > 1 ? 'lignes' : 'ligne'}
-            </span>
+            {totals.count > 0 ? (
+              <span className="font-medium text-foreground">
+                {totals.count} {totals.count > 1 ? 'lignes' : 'ligne'}
+              </span>
+            ) : null}
             {totalLineItems.map((item) => (
               <span key={item.label} className="whitespace-nowrap">
                 {item.label} :{' '}
@@ -872,6 +887,22 @@ export function TransactionsPage() {
                 </span>
               </span>
             ))}
+            {/* Reached from the Dashboard only: no control shows it. */}
+            {isMissingDocuments ? (
+              <span className="whitespace-nowrap">
+                <span className="font-medium text-foreground">
+                  Documents manquants uniquement
+                </span>
+                {' · '}
+                <button
+                  type="button"
+                  className="rounded-sm text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={showEverything}
+                >
+                  Tout afficher
+                </button>
+              </span>
+            ) : null}
           </div>
         ) : null}
         {isRefreshing ? (
@@ -938,6 +969,20 @@ export function TransactionsPage() {
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={setCurrentPage}
+          leading={
+            <Select
+              className="w-24"
+              aria-label="Devis et factures par page"
+              value={String(pageSize)}
+              onChange={(event) => setPageSize(Number(event.target.value))}
+            >
+              {paginationPageSizeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option} / p.
+                </option>
+              ))}
+            </Select>
+          }
         />
       </div>
 

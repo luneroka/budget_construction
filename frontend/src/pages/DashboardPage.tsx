@@ -561,13 +561,14 @@ export function DashboardPage({
                 </h2>
               </div>
               <div className="grid gap-6 lg:grid-cols-2">
+                {/* Unpaid and on hold: « À payer ». */}
                 <ActionCenterWidget
-                  title="Factures impayées"
+                  title="Factures à payer"
                   count={unpaidInvoicesQuery.data?.count ?? 0}
-                  onViewAll={() => viewAllTransactions('unpaid_invoices')}
+                  onViewAll={() => viewAllTransactions('invoices_to_pay')}
                 >
                   <TransactionWidgetContent
-                    emptyMessage="Aucune facture impayée."
+                    emptyMessage="Aucune facture à payer."
                     isError={unpaidInvoicesQuery.isError}
                     isLoading={unpaidInvoicesQuery.isLoading}
                     widget={unpaidInvoicesQuery.data}

@@ -8,8 +8,10 @@ import {
   matchesQuickView,
   parseQuickView,
   quickViewPath,
-  quickViews,
   sortTransactions,
+  statusChoices,
+  typeChoices,
+  typeOfView,
   transactionDisplayTitle,
   transactionTotals,
   viewAfterCardPress,
@@ -266,34 +268,73 @@ describe('the views behind the four amounts', () => {
     )
   })
 
-  it('makes « Facturé » the « Toutes les factures » pill', () => {
-    const invoiced = amountCards.find((card) => card.id === 'invoiced')
-    expect(invoiced?.view).toBe('all_invoices')
-    expect(quickViews.map((view) => view.id)).toContain(invoiced?.view)
+  it('makes each card a Type and a Statut', () => {
+    const choices = Object.fromEntries(
+      amountCards.map((card) => [
+        card.id,
+        [
+          typeChoices.find((type) => type.value === typeOfView(card.view))
+            ?.label,
+          statusChoices[typeOfView(card.view) as 'quote' | 'invoice'].find(
+            (choice) => choice.view === card.view,
+          )?.label,
+        ],
+      ]),
+    )
+
+    expect(choices).toEqual({
+      planned: ['Devis', 'Validés'],
+      invoiced: ['Factures', 'Toutes'],
+      paid: ['Factures', 'Payées'],
+      to_pay: ['Factures', 'À payer'],
+    })
   })
 })
 
-describe('the quick view pills', () => {
-  it('come in the approved order', () => {
-    expect(quickViews.map((view) => view.label)).toEqual([
+describe('the Type and Statut choices', () => {
+  it('offer the approved choices', () => {
+    expect(typeChoices.map((type) => type.label)).toEqual([
       'Tous',
-      'Tous les devis',
-      'Toutes les factures',
-      'Devis en attente',
-      'Factures impayées',
-      'Documents manquants',
+      'Devis',
+      'Factures',
     ])
+    expect(statusChoices.quote.map((choice) => choice.label)).toEqual([
+      'Tous',
+      'Validés',
+      'En attente',
+      'Rejetés',
+    ])
+    expect(statusChoices.invoice.map((choice) => choice.label)).toEqual([
+      'Toutes',
+      'Payées',
+      'À payer',
+    ])
+  })
+
+  it('open each Type on its Statut « Tous »', () => {
+    expect(typeChoices.map((type) => type.view)).toEqual([
+      'all',
+      'all_quotes',
+      'all_invoices',
+    ])
+    expect(typeOfView('pending_quotes')).toBe('quote')
+    expect(typeOfView('invoices_to_pay')).toBe('invoice')
+    // « Documents manquants » shows Type « Tous » and no Statut.
+    expect(typeOfView('missing_documents')).toBe('all')
   })
 
   it('list their rows', () => {
     expect(idsOf(rowsOf('all'))).toHaveLength(11)
     // Every devis, rejected included; every facture, whatever its status.
     expect(idsOf(rowsOf('all_quotes'))).toEqual([1, 2, 3, 4, 7, 9])
-    expect(idsOf(rowsOf('all_invoices'))).toEqual([5, 6, 8, 10, 11])
+    expect(idsOf(rowsOf('validated_quotes'))).toEqual([1, 7, 9])
     // « En attente » and « À négocier », not « Rejeté » nor « Validé ».
     expect(idsOf(rowsOf('pending_quotes'))).toEqual([2, 3])
-    // Not « À payer »: the invoice on hold is left out.
-    expect(idsOf(rowsOf('unpaid_invoices'))).toEqual([8, 11])
+    expect(idsOf(rowsOf('rejected_quotes'))).toEqual([4])
+    expect(idsOf(rowsOf('all_invoices'))).toEqual([5, 6, 8, 10, 11])
+    expect(idsOf(rowsOf('paid_invoices'))).toEqual([5, 10])
+    // « Impayée » and « En attente ».
+    expect(idsOf(rowsOf('invoices_to_pay'))).toEqual([6, 8, 11])
     expect(idsOf(rowsOf('missing_documents'))).toEqual([
       2, 3, 4, 6, 7, 8, 9, 10, 11,
     ])
@@ -331,18 +372,21 @@ describe('transactionTotals', () => {
 describe('parseQuickView', () => {
   it('opens every view kept in the URL', () => {
     for (const view of [
-      ...quickViews.map((pill) => pill.id),
-      ...amountCards.map((card) => card.view),
-    ]) {
+      'all',
+      'missing_documents',
+      ...statusChoices.quote.map((choice) => choice.view),
+      ...statusChoices.invoice.map((choice) => choice.view),
+    ] as const) {
       expect(parseQuickView(view)).toBe(view)
     }
   })
 
   it('keeps the links made before', () => {
-    expect(parseQuickView('unpaid_invoices')).toBe('unpaid_invoices')
     expect(parseQuickView('missing_documents')).toBe('missing_documents')
+    expect(parseQuickView('unpaid_invoices')).toBe('invoices_to_pay')
     expect(parseQuickView('quotes_to_confirm')).toBe('pending_quotes')
     expect(parseQuickView('quotes_to_negotiate')).toBe('pending_quotes')
+    expect(parseQuickView('quotes_rejected')).toBe('rejected_quotes')
   })
 
   it('opens « Tous » for nothing or anything unknown', () => {
@@ -363,11 +407,11 @@ describe('quickViewPath', () => {
 describe('viewAfterCardPress', () => {
   it('selects the card, then goes back to « Tous »', () => {
     expect(viewAfterCardPress('all', 'paid_invoices')).toBe('paid_invoices')
-    expect(viewAfterCardPress('unpaid_invoices', 'paid_invoices')).toBe(
+    expect(viewAfterCardPress('missing_documents', 'paid_invoices')).toBe(
       'paid_invoices',
     )
     expect(viewAfterCardPress('paid_invoices', 'paid_invoices')).toBe('all')
-    // « Facturé » pressed while « Toutes les factures » is selected.
+    // « Facturé » pressed while Factures + Toutes is chosen.
     expect(viewAfterCardPress('all_invoices', 'all_invoices')).toBe('all')
   })
 })
