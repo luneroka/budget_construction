@@ -23,20 +23,18 @@ A non-expert user can open « Devis et factures », press « Coût prévu », «
 ## Screen
 
 ```text
-[ Tous | Devis | Factures ]                              [ Tous les lots  v ]
-[ Tous | Validés | En attente | Rejetés ]                [ Rechercher...    ]
+[ Tous | Devis | Factures ] > Validés  En attente  Rejetés        [ Tous les lots v ] [ Rechercher... ]
 ```
 
 1. **Four amount cards** under the page title, with the Dashboard's labels and amounts. Each is a button. No explanation line under the amount.
-2. **Row 1:** the Type choice on the left, the lot select on the right.
-3. **Row 2:** the Statut choice on the left, the search field on the right.
-4. **Table:** the total line as its first strip, the rows, then a footer with the page size on the left and the pagination.
+2. **One filter line.** On the left, the Type choice, then the Statut choices right after it. On the right, the lot select and the search field, at their current size, with the placeholder « Rechercher... ».
+3. **Table:** the total line as its first strip, the rows, then a footer with the page size on the left and the pagination.
 
-Type and Statut are two segmented controls of the same style (one component), 40px high like the fields beside them, 14px text.
+Type is a segmented control, 40px high like the fields. Statut is visibly secondary: smaller chips (32px) with no grey track, the selected one tinted, separated from Type by a small chevron. Both use 14px text or smaller.
 
 | Type | Statut choices |
 |---|---|
-| Tous | none, the left of row 2 is empty |
+| Tous | none, nothing shows after Type |
 | Devis | Tous · Validés · En attente · Rejetés |
 | Factures | Toutes · Payées · À payer |
 
@@ -89,18 +87,18 @@ Type and Statut are two segmented controls of the same style (one component), 40
 
 **Visual (checked by a person, at 1280 and 375 px)**
 
-22. On desktop the two rows are as drawn above, the lot select and search aligned on the right with the same width. Controls on a row share a height. Choosing « Tous » moves nothing below row 2.
-23. On a phone the order is Type, Statut (absent for « Tous »), lot, search, each full width; cards are 2 by 2; the page never scrolls sideways; each row's amount and status can be read without scrolling the table sideways.
+22. On a wide screen the four elements (Type, Statut, lot, search) sit on one line, the lot select and search aligned right. When they do not fit, the lot select and search move together to a second line; nothing overflows or is clipped. Choosing a Type moves nothing below the filters on a wide screen.
+23. On a phone the order is Type, Statut (absent for « Tous »), lot, search, the Type control, lot and search full width; cards are 2 by 2; the page never scrolls sideways; each row's amount and status can be read without scrolling the table sideways.
 
 **Docs and checks**
 
-24. Summary §7 describes the page and Dashboard links, and §8 records the exception of decision 1. §2 of the UI review records the segmented control. The 32px `xs` button size and its exception, added by the first build, are removed.
+24. Summary §7 describes the page and Dashboard links, and §8 records the exception of decision 1. §2 of the UI review records the segmented control and the 32px Statut chips. The 32px `xs` button size and its exception, added by the first build, are removed.
 25. Typecheck (`tsc --noEmit -p tsconfig.app.json`), lint, build, Vitest and pytest pass, then `/preflight` and qa.
 
 ## Project rules touched
 
 - `docs/architecture/batibudget_project_summary.md` §6.3 to §6.7 and §8: the four definitions are unchanged; hidden lots and soft-deleted rows count nowhere.
-- `docs/planning/ui_consistency_review_2026-09-19.md` §2: 40px controls, same height in a row, 14px fields.
+- `docs/planning/ui_consistency_review_2026-09-19.md` §2: 40px controls, 14px fields; the 32px Statut chips are an approved, deliberately secondary exception.
 - `CLAUDE.md`, Team workflow: totals and two areas of the app, so `/feature`.
 - `docs/api/errors.md`: no new error.
 
