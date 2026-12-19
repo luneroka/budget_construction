@@ -23,14 +23,14 @@ A non-expert user can open « Devis et factures », press « Coût prévu », «
 ## Screen
 
 ```text
-[ Tous | Devis | Factures ] > Validés  En attente  Rejetés        [ Tous les lots v ] [ Rechercher... ]
+[ Tous | Devis | Factures ]  |  Validés  En attente  Rejetés        [ Tous les lots v ] [ Rechercher... ]
 ```
 
 1. **Four amount cards** under the page title, with the Dashboard's labels and amounts. Each is a button. No explanation line under the amount.
 2. **One filter line.** On the left, the Type choice, then the Statut choices right after it. On the right, the lot select and the search field, at their current size, with the placeholder « Rechercher... ».
 3. **Table:** the total line as its first strip, the rows, then a footer with the page size on the left and the pagination.
 
-Type is a segmented control, 40px high like the fields. Statut is visibly secondary: smaller chips (32px) with no grey track, the selected one tinted, separated from Type by a small chevron. Both use 14px text or smaller.
+Type is a segmented control, 40px high like the fields. Statut is visibly secondary: smaller chips (32px) with no grey track, the selected one tinted, separated from Type by a thin vertical divider (no arrow or chevron). Both use 14px text or smaller.
 
 | Type | Statut choices |
 |---|---|
