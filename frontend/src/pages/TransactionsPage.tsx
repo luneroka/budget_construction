@@ -751,58 +751,70 @@ export function TransactionsPage() {
         </div>
       ) : null}
 
-      {/* Row 1: Type, then the lot on the right; row 2: Statut, then the
-          search. A phone stacks Type, Statut, lot and search. */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <SegmentedControl
-          aria-label="Type"
-          className="w-full sm:col-start-1 sm:row-start-1 sm:w-auto sm:justify-self-start [&>button]:flex-1 sm:[&>button]:flex-none"
-          value={activeType}
-          options={typeChoices.map((choice) => ({
-            value: choice.value,
-            label: choice.label,
-          }))}
-          onChange={chooseType}
-        />
-        {activeStatusChoices ? (
+      {/* One line: Type, a divider and its Statut on the left, lot and
+          search on the right. When it does not fit, lot and search move
+          together to a second line; a phone stacks Type, Statut, lot and
+          search. */}
+      <div className="mt-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <SegmentedControl
-            aria-label="Statut"
-            className="w-full sm:col-start-1 sm:row-start-2 sm:w-auto sm:justify-self-start [&>button]:flex-1 sm:[&>button]:flex-none"
-            value={activeQuickView}
-            options={activeStatusChoices.map((choice) => ({
-              value: choice.view,
-              label: (
-                <>
-                  {choice.label}
-                  <span className="ml-1.5 tabular-nums opacity-70">
-                    {statusCounts.get(choice.view) ?? 0}
-                  </span>
-                </>
-              ),
+            aria-label="Type"
+            className="w-full md:w-auto [&>button]:flex-1 md:[&>button]:flex-none"
+            value={activeType}
+            options={typeChoices.map((choice) => ({
+              value: choice.value,
+              label: choice.label,
             }))}
-            onChange={selectQuickView}
+            onChange={chooseType}
           />
-        ) : null}
-        <Select
-          className="w-full sm:col-start-2 sm:row-start-1 sm:w-72"
-          aria-label="Filtrer par lot"
-          value={lotFilter}
-          onChange={(event) => setLotFilter(event.target.value)}
-        >
-          <option value="all">Tous les lots</option>
-          {lotOptions.map((lot) => (
-            <option key={lot.id} value={String(lot.id)}>
-              {lotLabel(lot)}
-            </option>
-          ))}
-        </Select>
-        <Input
-          className="w-full sm:col-start-2 sm:row-start-2 sm:w-72"
-          aria-label="Rechercher"
-          value={search}
-          placeholder="Rechercher libellé, référence, fournisseur, lot, montant..."
-          onChange={(event) => setSearch(event.target.value)}
-        />
+          {activeStatusChoices ? (
+            <>
+              <span
+                aria-hidden
+                className="hidden h-6 w-px bg-border md:block"
+              />
+              <SegmentedControl
+                aria-label="Statut"
+                variant="chips"
+                value={activeQuickView}
+                options={activeStatusChoices.map((choice) => ({
+                  value: choice.view,
+                  label: (
+                    <>
+                      {choice.label}
+                      <span className="ml-1.5 tabular-nums opacity-70">
+                        {statusCounts.get(choice.view) ?? 0}
+                      </span>
+                    </>
+                  ),
+                }))}
+                onChange={selectQuickView}
+              />
+            </>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-3 md:ml-auto md:flex-row md:items-center">
+          <Select
+            className="w-full md:w-72"
+            aria-label="Filtrer par lot"
+            value={lotFilter}
+            onChange={(event) => setLotFilter(event.target.value)}
+          >
+            <option value="all">Tous les lots</option>
+            {lotOptions.map((lot) => (
+              <option key={lot.id} value={String(lot.id)}>
+                {lotLabel(lot)}
+              </option>
+            ))}
+          </Select>
+          <Input
+            className="w-full md:w-72"
+            aria-label="Rechercher"
+            value={search}
+            placeholder="Rechercher..."
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
       </div>
 
       {showSecondaryFilters ? (
