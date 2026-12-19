@@ -42,6 +42,9 @@ the app.
 - **Buttons sharing a row share a height**: filter chips, toolbar and
   page-header actions are the default 40px `Button`; `size="sm"` (36px) is
   for dense rows (tables, the budget tree), back links and compact bars.
+  Exception (owner's decision, `docs/specs/2026-12-19-devis-factures-filters-totals.md`):
+  the six quick view pills of « Devis et factures » are 32px with 14px text,
+  through the Button's own `size="xs"`; other pages keep 40px chips.
 - **Text follows size**: 16px regular on the normal and large button, 14px
   on the small one; fields 14px. Hand-built pills follow the same rule (the
   budget subcategory pills: 16px regular, pinned to `h-10`).

@@ -361,6 +361,15 @@ The admin screen « Lots » (`/settings/lots`, next to user management, visible 
 
 The « Devis et factures » page (`/devis-factures`; « Transactions » and `/transactions` before the money-model change, which still redirect, query string and hash kept) provides a project-wide view of financial records with lot, libellé, référence, supplier, status, amount, date, and document context, and a lot filter.
 
+Since `docs/specs/2026-12-19-devis-factures-filters-totals.md` it shows what is inside each Dashboard amount:
+
+- four amount cards head the page, with the Dashboard's labels and figures (the same `dashboard/financial-overview` read, never a sum made by the page): Coût prévu (« Devis validés »), Facturé (« Toutes les factures »), Payé (« Factures payées ») and À payer (« Factures impayées ou en attente »). A card lists exactly the rows behind its amount: pressing it clears the lot and the search, pressing it again goes back to « Tous ». The cards never follow the filters;
+- six compact quick view pills, with their counts under the lot and search filters: « Tous », « Tous les devis » (rejected included), « Toutes les factures » (the same view as Facturé), « Devis en attente » (to confirm and to negotiate, the Dashboard widget of the same name), « Factures impayées » (unpaid only, unlike À payer, which adds the invoices on hold) and « Documents manquants ». One view is selected at a time and kept in the URL (`?quick_view=`); the older `quotes_to_confirm` and `quotes_to_negotiate` links open « Devis en attente ». There is no Type select, and the Fournisseur and Date filters stay hidden;
+- a total line above the table, over every listed row (all pages): the number of rows and separate sums for « Devis validés », « Autres devis » and « Factures ». Devis and factures are never added together;
+- the « Type » column sorts devis first or factures first; on a phone each row is one stacked cell (libellé and amount, type, status and actions, then date, supplier and lot).
+
+Switching project clears the lot and the search. When the filters leave nothing, « Tout afficher » clears view, lot and search.
+
 The workflow supports:
 
 - creating and editing transactions, including moving one to another lot;
@@ -395,9 +404,11 @@ The dashboard uses the central financial engine to provide:
 - « Facturé par lot »: Payé and À payer stacked per lot, the lots with something invoiced only;
 - « Dépenses dans le temps »: Facturé by month, every active invoice;
 - « Répartition par fournisseur »: Facturé per supplier, top 10;
-- the action center: unpaid invoices; quotes to confirm or negotiate (one widget); missing documents; supplier documents to renew, the dated documents of the active suppliers assigned to a visible lot of the project, flagged expired or expiring within 30 days on the user's own date (the same rule as the supplier page).
+- the action center: unpaid invoices; « Devis en attente », the quotes to confirm or to negotiate; missing documents; supplier documents to renew, the dated documents of the active suppliers assigned to a visible lot of the project, flagged expired or expiring within 30 days on the user's own date (the same rule as the supplier page).
 
 Every chart and widget tells an empty result (a short message naming what is missing) from a load failure (a message and « Réessayer »).
+
+Each of the four amount cards opens « Devis et factures » on the rows behind it (Coût prévu, Facturé, Payé, À payer), and « Factures impayées », « Devis en attente » and « Documents manquants » have « Voir tout », opening the quick view of the same name. The exported capture keeps plain cards.
 
 ### Accounting export
 
@@ -455,6 +466,8 @@ The frontend shell includes:
 - project-aware data fetching and cache invalidation through TanStack Query.
 
 The UI should remain an interface over backend contracts. Financial rules, ownership checks, valid status transitions, and scope validation must not be reimplemented independently in page components.
+
+One approved exception (decision 1 of `docs/specs/2026-12-19-devis-factures-filters-totals.md`): « Devis et factures » picks the rows behind each Dashboard amount and totals the filtered list itself. Its card amounts still come from the backend; the row rules live in one module, `frontend/src/lib/transactionWorkspace.ts`, sum in cents, and are tested against the engine's figures on both sides (`transactionWorkspace.test.ts` and `backend/tests/api/test_transaction_list_reconciliation.py`).
 
 ---
 
