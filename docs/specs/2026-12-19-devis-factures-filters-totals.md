@@ -74,7 +74,7 @@ Type is a segmented control, 40px high like the fields. Statut is visibly second
 **Sort, total line, footer, empty states**
 
 14. The « Type » column header sorts devis first or factures first, newest first within each.
-15. The total line gives the number of rows and separate sums for « Devis validés », « Autres devis » (rejected ones included) and « Factures ». A sum with no rows is not shown. Devis and factures are **never added together**.
+15. The total line gives the number of rows, then one sum per group, each named like the filter that selects it: « Devis validés », « Devis en attente » (« À négocier » included), « Devis rejetés » for devis; « Factures payées » or « Factures à payer » when that Statut is chosen, « Factures » otherwise. No sum is ever labelled « Autres devis ». So « Tous » and Devis + « Tous » show one sum per devis status. A sum with no rows is not shown. Devis and factures are **never added together**.
 16. The page size control sits at the bottom left of the table and stays visible when there is only one page. It is no longer above the table.
 17. When filters leave nothing, the page says « Aucun devis ni facture pour ces filtres. » and offers « Tout afficher », which clears Type, Statut, lot, search and « Documents manquants ». A project with no rows keeps today's message.
 18. While loading or after a load failure, cards and total line never show 0 € as if it were a real figure. A failure offers « Réessayer ». Switching project clears lot and search.
