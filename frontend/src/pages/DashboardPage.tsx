@@ -72,13 +72,15 @@ import {
   projectToDomain,
   suppliersToDomain,
 } from '@/lib/apiAdapters'
-import { QUOTES_AND_INVOICES_PATH } from '@/lib/legacyRoutes'
 import { visibleLots } from '@/lib/lots'
 import { documentsToRenew } from '@/lib/supplierDocuments'
 import {
+  type AmountCardId,
+  amountCards,
   buildTransactionRow,
   lotLabel,
   type QuickViewId,
+  quickViewPath,
 } from '@/lib/transactionWorkspace'
 import type { Transaction } from '@/types'
 import { notifyError } from '@/lib/toasts'
@@ -253,7 +255,15 @@ export function DashboardPage({
   }
 
   function viewAllTransactions(quickView: QuickViewId) {
-    void navigate(`${QUOTES_AND_INVOICES_PATH}?quick_view=${quickView}`)
+    void navigate(quickViewPath(quickView))
+  }
+
+  // Each amount opens « Devis et factures » on the rows behind it; the
+  // exported capture keeps plain cards.
+  function amountCardPath(cardId: AmountCardId) {
+    if (exportLayout) return undefined
+    const card = amountCards.find((candidate) => candidate.id === cardId)
+    return card ? quickViewPath(card.view) : undefined
   }
 
   // A bar of « Facturé par lot » opens its lot.
@@ -300,24 +310,28 @@ export function DashboardPage({
         >
           <KpiCard
             label="Coût prévu"
+            to={amountCardPath('planned')}
             value={formatCurrency(overviewFigures.plannedTtc)}
             icon={CircleDollarSign}
             tone="accent"
           />
           <KpiCard
             label="Facturé"
+            to={amountCardPath('invoiced')}
             value={formatCurrency(overviewFigures.invoicedTtc)}
             icon={ReceiptText}
             tone="primary"
           />
           <KpiCard
             label="Payé"
+            to={amountCardPath('paid')}
             value={formatCurrency(overviewFigures.paidTtc)}
             icon={CircleCheck}
             tone="success"
           />
           <KpiCard
             label="À payer"
+            to={amountCardPath('to_pay')}
             value={formatCurrency(overviewFigures.toPayTtc)}
             icon={WalletCards}
             tone="gold"
@@ -564,15 +578,14 @@ export function DashboardPage({
                   />
                 </ActionCenterWidget>
 
-                {/* No « Voir tout »: the « Devis et factures » page has a
-                    quick view for each status, none for both. */}
+                {/* Devis to confirm or to negotiate. */}
                 <ActionCenterWidget
-                  title="Devis à confirmer ou à négocier"
+                  title="Devis en attente"
                   count={quotesToFollowUpQuery.data?.count ?? 0}
-                  showActionButton={false}
+                  onViewAll={() => viewAllTransactions('pending_quotes')}
                 >
                   <TransactionWidgetContent
-                    emptyMessage="Aucun devis à confirmer ou à négocier."
+                    emptyMessage="Aucun devis en attente."
                     isError={quotesToFollowUpQuery.isError}
                     isLoading={quotesToFollowUpQuery.isLoading}
                     widget={quotesToFollowUpQuery.data}

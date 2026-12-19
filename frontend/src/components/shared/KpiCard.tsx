@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { Link } from 'react-router-dom'
 
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
@@ -9,6 +10,8 @@ type KpiCardProps = {
   detail?: string
   icon?: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   tone?: 'primary' | 'accent' | 'gold' | 'success' | 'warning' | 'destructive'
+  /** Where the card leads: the whole card becomes a link. */
+  to?: string
 }
 
 const toneClasses = {
@@ -26,9 +29,10 @@ export function KpiCard({
   detail,
   icon: Icon,
   tone = 'primary',
+  to,
 }: KpiCardProps) {
-  return (
-    <Card className="p-5">
+  const card = (
+    <Card className={cn('p-5', to && 'transition-colors hover:bg-muted/50')}>
       <div className="flex items-center justify-between gap-4">
         <span className="text-xs font-medium text-muted-foreground">
           {label}
@@ -45,5 +49,16 @@ export function KpiCard({
         <p className="mt-2 text-sm text-muted-foreground">{detail}</p>
       ) : null}
     </Card>
+  )
+
+  if (!to) return card
+
+  return (
+    <Link
+      to={to}
+      className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    >
+      {card}
+    </Link>
   )
 }
