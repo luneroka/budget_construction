@@ -361,6 +361,16 @@ The admin screen « Lots » (`/settings/lots`, next to user management, visible 
 
 The « Devis et factures » page (`/devis-factures`; « Transactions » and `/transactions` before the money-model change, which still redirect, query string and hash kept) provides a project-wide view of financial records with lot, libellé, référence, supplier, status, amount, date, and document context, and a lot filter.
 
+Since `docs/specs/2026-12-19-devis-factures-filters-totals.md` it shows what is inside each Dashboard amount:
+
+- four amount cards head the page, with the Dashboard's labels and figures (the same `dashboard/financial-overview` read, never a sum made by the page). A card lists exactly the rows behind its amount by setting Type and Statut: Coût prévu is Devis + Validés, Facturé Factures + Toutes, Payé Factures + Payées, À payer Factures + À payer. It also clears the lot and the search; pressed again, it goes back to « Tous ». A card is marked selected whenever Type and Statut match it. The cards never follow the filters;
+- one line of filters: the Type (« Tous », « Devis », « Factures »), then a thin divider and its Statut as smaller chips; the search and the lot select on the right, moving together to a second line when the line is too narrow. Choosing a Type resets its Statut. Devis: « Tous », « Validés », « En attente » (to confirm and to negotiate, the Dashboard widget « Devis en attente »), « Rejetés ». Factures: « Toutes », « Payées », « À payer » (unpaid and on hold). « Tous » has no Statut. Each Statut choice shows its count under the lot and the search;
+- the choice is kept in the URL (`?quick_view=`). The older links still open: `unpaid_invoices` Factures + À payer, `quotes_to_confirm` and `quotes_to_negotiate` Devis + En attente, `quotes_rejected` Devis + Rejetés. `missing_documents`, reached from the Dashboard only, has no control: the total strip says « Documents manquants uniquement » with « Tout afficher »;
+- the table opens with a total line over every listed row (all pages): the number of rows, then one sum per group named like the filter that selects it: « Devis validés », « Devis en attente », « Devis rejetés », and « Factures payées », « Factures à payer » or « Factures » for the factures, depending on the Statut chosen. Devis and factures are never added together. Its footer holds the page size on the left, even with a single page;
+- the « Type » column sorts devis first or factures first; on a phone each row is one stacked cell (libellé and amount, type, status and actions, then date, supplier and lot).
+
+There is no Fournisseur or Date filter. Switching project clears the lot and the search. When the filters leave nothing, « Tout afficher » clears Type, Statut, lot, search and « Documents manquants ».
+
 The workflow supports:
 
 - creating and editing transactions, including moving one to another lot;
@@ -395,9 +405,11 @@ The dashboard uses the central financial engine to provide:
 - « Facturé par lot »: Payé and À payer stacked per lot, the lots with something invoiced only;
 - « Dépenses dans le temps »: Facturé by month, every active invoice;
 - « Répartition par fournisseur »: Facturé per supplier, top 10;
-- the action center: unpaid invoices; quotes to confirm or negotiate (one widget); missing documents; supplier documents to renew, the dated documents of the active suppliers assigned to a visible lot of the project, flagged expired or expiring within 30 days on the user's own date (the same rule as the supplier page).
+- the action center: « Factures à payer », the unpaid and on-hold invoices (those of À payer); « Devis en attente », the quotes to confirm or to negotiate; missing documents; supplier documents to renew, the dated documents of the active suppliers assigned to a visible lot of the project, flagged expired or expiring within 30 days on the user's own date (the same rule as the supplier page).
 
 Every chart and widget tells an empty result (a short message naming what is missing) from a load failure (a message and « Réessayer »).
+
+Each of the four amount cards opens « Devis et factures » on the rows behind it (Coût prévu, Facturé, Payé, À payer). « Voir tout » opens Factures + À payer from « Factures à payer », Devis + En attente from « Devis en attente », and « Documents manquants » from its widget. The exported capture keeps plain cards.
 
 ### Accounting export
 
@@ -455,6 +467,8 @@ The frontend shell includes:
 - project-aware data fetching and cache invalidation through TanStack Query.
 
 The UI should remain an interface over backend contracts. Financial rules, ownership checks, valid status transitions, and scope validation must not be reimplemented independently in page components.
+
+One approved exception (decision 1 of `docs/specs/2026-12-19-devis-factures-filters-totals.md`): « Devis et factures » picks the rows behind each Dashboard amount and totals the filtered list itself. Its card amounts still come from the backend; the row rules live in one module, `frontend/src/lib/transactionWorkspace.ts`, sum in cents, and are tested against the engine's figures on both sides (`transactionWorkspace.test.ts` and `backend/tests/api/test_transaction_list_reconciliation.py`).
 
 ---
 

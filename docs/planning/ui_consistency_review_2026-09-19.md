@@ -42,6 +42,15 @@ the app.
 - **Buttons sharing a row share a height**: filter chips, toolbar and
   page-header actions are the default 40px `Button`; `size="sm"` (36px) is
   for dense rows (tables, the budget tree), back links and compact bars.
+- **Choices in a filter row**: a short list of mutually exclusive choices
+  beside fields is a `SegmentedControl` (`components/ui/segmented-control.tsx`),
+  40px and 14px like the fields, as in the transaction form. Its `chips`
+  variant is the secondary look for choices that refine the control before
+  them: 32px chips, 14px, no track, the chosen one tinted. « Devis et
+  factures » puts its Type (40px) and Statut (chips, after a thin divider) on
+  one line with the search and the lot select
+  (`docs/specs/2026-12-19-devis-factures-filters-totals.md`).
+  A page-size select in a table footer takes default-size buttons beside it.
 - **Text follows size**: 16px regular on the normal and large button, 14px
   on the small one; fields 14px. Hand-built pills follow the same rule (the
   budget subcategory pills: 16px regular, pinned to `h-10`).

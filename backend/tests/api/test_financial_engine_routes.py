@@ -389,7 +389,8 @@ async def test_supplier_distribution_counts_every_active_invoice(
 @pytest.mark.parametrize(
     ('widget', 'count'),
     [
-        ('unpaid-invoices', 2),
+        # « Factures à payer »: unpaid and on hold.
+        ('unpaid-invoices', 3),
         # To confirm and to negotiate, in one widget.
         ('quotes-to-follow-up', 2),
         ('missing-documents', 12),
@@ -420,6 +421,18 @@ async def test_transaction_widgets_show_lots(
         'supplier_name',
         'has_documents',
     }
+
+
+async def test_invoices_to_pay_are_unpaid_or_on_hold(
+    client: AsyncClient, scenario: Scenario
+) -> None:
+    payload = await _get(client, scenario, 'dashboard/widgets/unpaid-invoices')
+
+    # The 150 and 80 unpaid and the 50 on hold; paid ones and the
+    # soft-deleted 999 are left out.
+    assert sorted(
+        (item['invoice_status'], item['amount_ttc']) for item in payload['items']
+    ) == [('on_hold', '50.00'), ('unpaid', '150.00'), ('unpaid', '80.00')]
 
 
 async def test_quotes_to_follow_up_are_to_confirm_or_to_negotiate(

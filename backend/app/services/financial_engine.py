@@ -299,13 +299,16 @@ class FinancialEngine:
         project_id: int,
         user_id: int,
     ) -> DashboardTransactionWidgetRead | None:
+        """« Factures à payer »: the unpaid and on-hold invoices, those of
+        À payer (the route keeps its `unpaid-invoices` name)."""
         return await self._get_dashboard_transaction_widget(
             db,
             project_id,
             user_id,
             predicate=lambda transaction: (
                 transaction.transaction_type == TransactionType.invoice
-                and transaction.invoice_status == InvoiceStatus.unpaid
+                and transaction.invoice_status
+                in (InvoiceStatus.unpaid, InvoiceStatus.on_hold)
             ),
         )
 

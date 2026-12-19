@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { Button } from '@/components/ui/button'
 
 export function PaginationFooter({
@@ -7,6 +9,7 @@ export function PaginationFooter({
   currentPage,
   totalPages,
   onPageChange,
+  leading,
 }: {
   pageStart: number
   pageSize: number
@@ -14,33 +17,52 @@ export function PaginationFooter({
   currentPage: number
   totalPages: number
   onPageChange: (page: number) => void
+  /** On the left, such as the page size. The footer then shows even with a
+   * single page; its range and buttons only with more. */
+  leading?: ReactNode
 }) {
-  if (totalCount <= pageSize) return null
+  const hasPages = totalCount > pageSize
+  if (!hasPages && !leading) return null
+
+  // Beside a 40px field, the buttons take its height (UI review §2).
+  const buttonSize = leading ? 'default' : 'sm'
+  const range = (
+    <span>
+      {pageStart + 1}-{Math.min(pageStart + pageSize, totalCount)} sur{' '}
+      {totalCount}
+    </span>
+  )
 
   return (
     <div className="flex flex-col gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-      <span>
-        {pageStart + 1}-{Math.min(pageStart + pageSize, totalCount)} sur{' '}
-        {totalCount}
-      </span>
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={currentPage <= 1}
-          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-        >
-          Précédent
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={currentPage >= totalPages}
-          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-        >
-          Suivant
-        </Button>
-      </div>
+      {leading ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {leading}
+          {hasPages ? range : null}
+        </div>
+      ) : (
+        range
+      )}
+      {hasPages ? (
+        <div className="flex gap-2">
+          <Button
+            size={buttonSize}
+            variant="outline"
+            disabled={currentPage <= 1}
+            onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+          >
+            Précédent
+          </Button>
+          <Button
+            size={buttonSize}
+            variant="outline"
+            disabled={currentPage >= totalPages}
+            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+          >
+            Suivant
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }
