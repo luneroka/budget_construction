@@ -23,11 +23,11 @@ A non-expert user can open « Devis et factures », press « Coût prévu », «
 ## Screen
 
 ```text
-[ Tous | Devis | Factures ]  |  Validés  En attente  Rejetés        [ Tous les lots v ] [ Rechercher... ]
+[ Tous | Devis | Factures ]  |  Validés  En attente  Rejetés        [ Rechercher... ] [ Tous les lots v ]
 ```
 
 1. **Four amount cards** under the page title, with the Dashboard's labels and amounts. Each is a button. No explanation line under the amount.
-2. **One filter line.** On the left, the Type choice, then the Statut choices right after it. On the right, the lot select and the search field, at their current size, with the placeholder « Rechercher... ».
+2. **One filter line.** On the left, the Type choice, then the Statut choices right after it. On the right, the search field then the lot select, at their current size, with the placeholder « Rechercher... ».
 3. **Table:** the total line as its first strip, the rows, then a footer with the page size on the left and the pagination.
 
 Type is a segmented control, 40px high like the fields. Statut is visibly secondary: smaller chips (32px) with no grey track, the selected one tinted, separated from Type by a thin vertical divider (no arrow or chevron). Both use 14px text or smaller.
@@ -87,8 +87,8 @@ Type is a segmented control, 40px high like the fields. Statut is visibly second
 
 **Visual (checked by a person, at 1280 and 375 px)**
 
-22. On a wide screen the four elements (Type, Statut, lot, search) sit on one line, the lot select and search aligned right. When they do not fit, the lot select and search move together to a second line; nothing overflows or is clipped. Choosing a Type moves nothing below the filters on a wide screen.
-23. On a phone the order is Type, Statut (absent for « Tous »), lot, search, the Type control, lot and search full width; cards are 2 by 2; the page never scrolls sideways; each row's amount and status can be read without scrolling the table sideways.
+22. On a wide screen the four elements (Type, Statut, search, lot) sit on one line, search and lot select aligned right. When they do not fit, search and lot select move together to a second line; nothing overflows or is clipped. Choosing a Type moves nothing below the filters on a wide screen.
+23. On a phone the order is Type, Statut (absent for « Tous »), search, lot, the Type control, search and lot full width; cards are 2 by 2; the page never scrolls sideways; each row's amount and status can be read without scrolling the table sideways.
 
 **Docs and checks**
 
