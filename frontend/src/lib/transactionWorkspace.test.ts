@@ -251,21 +251,21 @@ describe('the views behind the four amounts', () => {
     })
   })
 
-  it('adds each amount up to the cent', () => {
-    const planned = transactionTotals(rowsOf('validated_quotes'))
-    expect(planned.validatedQuotes.totalTtc).toBe(dashboard.planned)
-    expect(planned.otherQuotes.count).toBe(0)
-    expect(planned.invoices.count).toBe(0)
+  it('adds each amount up to the cent, under its filter name', () => {
+    const sums = (view: QuickViewId) =>
+      transactionTotals(rowsOf(view), view).groups.map((group) => [
+        group.label,
+        group.totalTtc,
+      ])
 
-    expect(transactionTotals(rowsOf('all_invoices')).invoices.totalTtc).toBe(
-      dashboard.invoiced,
-    )
-    expect(transactionTotals(rowsOf('paid_invoices')).invoices.totalTtc).toBe(
-      dashboard.paid,
-    )
-    expect(transactionTotals(rowsOf('invoices_to_pay')).invoices.totalTtc).toBe(
-      dashboard.to_pay,
-    )
+    expect(sums('validated_quotes')).toEqual([
+      ['Devis validés', dashboard.planned],
+    ])
+    expect(sums('all_invoices')).toEqual([['Factures', dashboard.invoiced]])
+    expect(sums('paid_invoices')).toEqual([['Factures payées', dashboard.paid]])
+    expect(sums('invoices_to_pay')).toEqual([
+      ['Factures à payer', dashboard.to_pay],
+    ])
   })
 
   it('makes each card a Type and a Statut', () => {
@@ -342,14 +342,58 @@ describe('the Type and Statut choices', () => {
 })
 
 describe('transactionTotals', () => {
-  it('sums validated devis, other devis and factures apart', () => {
-    const totals = transactionTotals(scenarioRows)
+  it('sums each devis status and the factures apart', () => {
+    const totals = transactionTotals(scenarioRows, 'all')
 
     expect(totals.count).toBe(11)
-    expect(totals.validatedQuotes).toEqual({ count: 3, totalTtc: 1320.4 })
-    // Rejected devis included.
-    expect(totals.otherQuotes).toEqual({ count: 3, totalTtc: 1920.5 })
-    expect(totals.invoices).toEqual({ count: 5, totalTtc: 1056.7 })
+    expect(totals.groups).toEqual([
+      {
+        id: 'validated_quotes',
+        label: 'Devis validés',
+        count: 3,
+        totalTtc: 1320.4,
+      },
+      // « À négocier » included.
+      {
+        id: 'pending_quotes',
+        label: 'Devis en attente',
+        count: 2,
+        totalTtc: 840.5,
+      },
+      {
+        id: 'rejected_quotes',
+        label: 'Devis rejetés',
+        count: 1,
+        totalTtc: 1080,
+      },
+      { id: 'invoices', label: 'Factures', count: 5, totalTtc: 1056.7 },
+    ])
+    expect(totals.groups.map((group) => group.label)).not.toContain(
+      'Autres devis',
+    )
+  })
+
+  it('names each devis sum after its Statut', () => {
+    expect(
+      transactionTotals(rowsOf('pending_quotes'), 'pending_quotes').groups,
+    ).toEqual([
+      {
+        id: 'pending_quotes',
+        label: 'Devis en attente',
+        count: 2,
+        totalTtc: 840.5,
+      },
+    ])
+    expect(
+      transactionTotals(rowsOf('rejected_quotes'), 'rejected_quotes').groups,
+    ).toEqual([
+      {
+        id: 'rejected_quotes',
+        label: 'Devis rejetés',
+        count: 1,
+        totalTtc: 1080,
+      },
+    ])
   })
 
   it('does not drift like a float sum', () => {
@@ -357,15 +401,15 @@ describe('transactionTotals', () => {
       buildTransactionRow,
     )
     expect(0.1 + 0.2).not.toBe(0.3)
-    expect(transactionTotals(rows).invoices.totalTtc).toBe(0.3)
+    expect(transactionTotals(rows, 'paid_invoices').groups).toEqual([
+      { id: 'invoices', label: 'Factures payées', count: 2, totalTtc: 0.3 },
+    ])
   })
 
-  it('counts nothing without rows', () => {
-    const totals = transactionTotals([])
+  it('shows no sum without rows', () => {
+    const totals = transactionTotals([], 'all')
     expect(totals.count).toBe(0)
-    expect(totals.validatedQuotes).toEqual({ count: 0, totalTtc: 0 })
-    expect(totals.otherQuotes.count).toBe(0)
-    expect(totals.invoices.count).toBe(0)
+    expect(totals.groups).toEqual([])
   })
 })
 

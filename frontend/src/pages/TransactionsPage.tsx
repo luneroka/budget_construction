@@ -363,7 +363,10 @@ export function TransactionsPage() {
     () => sortTransactions(filteredRows, sort),
     [filteredRows, sort],
   )
-  const totals = useMemo(() => transactionTotals(filteredRows), [filteredRows])
+  const totals = useMemo(
+    () => transactionTotals(filteredRows, activeQuickView),
+    [activeQuickView, filteredRows],
+  )
   const overview = overviewQuery.data
   const cardAmounts: Record<AmountCardId, number> | null = overview
     ? {
@@ -469,11 +472,6 @@ export function TransactionsPage() {
     (projectQuery.isFetching ||
       transactionsQuery.isFetching ||
       suppliersQuery.isFetching)
-  const totalLineItems = [
-    { label: 'Devis validés', group: totals.validatedQuotes },
-    { label: 'Autres devis', group: totals.otherQuotes },
-    { label: 'Factures', group: totals.invoices },
-  ].filter((item) => item.group.count > 0)
 
   function retryQueries() {
     void projectQuery.refetch()
@@ -891,11 +889,11 @@ export function TransactionsPage() {
                 {totals.count} {totals.count > 1 ? 'lignes' : 'ligne'}
               </span>
             ) : null}
-            {totalLineItems.map((item) => (
-              <span key={item.label} className="whitespace-nowrap">
-                {item.label} :{' '}
+            {totals.groups.map((group) => (
+              <span key={group.id} className="whitespace-nowrap">
+                {group.label} :{' '}
                 <span className="font-medium text-foreground tabular-nums">
-                  {formatCurrency(item.group.totalTtc)}
+                  {formatCurrency(group.totalTtc)}
                 </span>
               </span>
             ))}

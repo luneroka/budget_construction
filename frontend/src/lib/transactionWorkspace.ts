@@ -326,44 +326,73 @@ export function matchesQuickView(
   }
 }
 
-export type TransactionGroupTotal = { count: number; totalTtc: number }
+type TotalGroupId =
+  'validated_quotes' | 'pending_quotes' | 'rejected_quotes' | 'invoices'
+
+export type TransactionGroupTotal = {
+  id: TotalGroupId
+  label: string
+  count: number
+  totalTtc: number
+}
 
 export type TransactionTotals = {
   count: number
-  validatedQuotes: TransactionGroupTotal
-  // Every other devis, rejected ones included.
-  otherQuotes: TransactionGroupTotal
-  invoices: TransactionGroupTotal
+  // The groups with rows, devis first; each named like the filter that
+  // selects it.
+  groups: TransactionGroupTotal[]
 }
 
-// The total line under the filters: devis and factures are summed apart and
-// never added together. Sums are made in cents so they hold to the cent.
+function totalGroupOf(transaction: Transaction): TotalGroupId {
+  if (transaction.transaction_type === 'invoice') return 'invoices'
+  if (transaction.quote_status === 'validated') return 'validated_quotes'
+  if (transaction.quote_status === 'rejected') return 'rejected_quotes'
+  return 'pending_quotes'
+}
+
+// The factures' sum takes the name of the Statut chosen, if any.
+function invoicesLabel(view: QuickViewId) {
+  if (view === 'paid_invoices') return 'Factures payées'
+  if (view === 'invoices_to_pay') return 'Factures à payer'
+  return 'Factures'
+}
+
+// The total line above the table: devis and factures are summed apart and
+// never added together, the devis per status. Sums are made in cents so they
+// hold to the cent.
 export function transactionTotals(
   rows: TransactionWorkspaceRow[],
+  view: QuickViewId,
 ): TransactionTotals {
-  const cents = { validatedQuotes: 0, otherQuotes: 0, invoices: 0 }
-  const counts = { validatedQuotes: 0, otherQuotes: 0, invoices: 0 }
+  const labels: Record<TotalGroupId, string> = {
+    validated_quotes: 'Devis validés',
+    pending_quotes: 'Devis en attente',
+    rejected_quotes: 'Devis rejetés',
+    invoices: invoicesLabel(view),
+  }
+  const groups = new Map<TotalGroupId, { count: number; cents: number }>(
+    (Object.keys(labels) as TotalGroupId[]).map((id) => [
+      id,
+      { count: 0, cents: 0 },
+    ]),
+  )
 
   rows.forEach(({ transaction }) => {
-    const group =
-      transaction.transaction_type === 'invoice'
-        ? 'invoices'
-        : transaction.quote_status === 'validated'
-          ? 'validatedQuotes'
-          : 'otherQuotes'
-    cents[group] += Math.round(transaction.amount_ttc * 100)
-    counts[group] += 1
-  })
-
-  const total = (group: keyof typeof cents) => ({
-    count: counts[group],
-    totalTtc: cents[group] / 100,
+    const group = groups.get(totalGroupOf(transaction))
+    if (!group) return
+    group.count += 1
+    group.cents += Math.round(transaction.amount_ttc * 100)
   })
 
   return {
     count: rows.length,
-    validatedQuotes: total('validatedQuotes'),
-    otherQuotes: total('otherQuotes'),
-    invoices: total('invoices'),
+    groups: [...groups.entries()]
+      .filter(([, group]) => group.count > 0)
+      .map(([id, group]) => ({
+        id,
+        label: labels[id],
+        count: group.count,
+        totalTtc: group.cents / 100,
+      })),
   }
 }
