@@ -712,15 +712,25 @@ export function TransactionsPage() {
               className={cn(
                 'rounded-lg border bg-card px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 isSelected
-                  ? 'border-gold bg-gold/10'
+                  ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border hover:bg-muted/50',
               )}
               onClick={() => pressAmountCard(card.view)}
             >
-              <span className="block text-xs text-muted-foreground">
+              <span
+                className={cn(
+                  'block text-xs',
+                  !isSelected && 'text-muted-foreground',
+                )}
+              >
                 {card.label}
               </span>
-              <span className="mt-1 block text-xl font-semibold text-foreground tabular-nums">
+              <span
+                className={cn(
+                  'mt-1 block text-xl font-semibold tabular-nums',
+                  !isSelected && 'text-foreground',
+                )}
+              >
                 {cardAmounts ? (
                   formatCurrency(cardAmounts[card.id])
                 ) : overviewQuery.isError ? (
