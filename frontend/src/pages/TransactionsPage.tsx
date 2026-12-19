@@ -751,10 +751,10 @@ export function TransactionsPage() {
         </div>
       ) : null}
 
-      {/* One line: Type, a divider and its Statut on the left, lot and
-          search on the right. When it does not fit, lot and search move
-          together to a second line; a phone stacks Type, Statut, lot and
-          search. */}
+      {/* One line: Type, a divider and its Statut on the left, search and
+          lot on the right. When it does not fit, search and lot move
+          together to a second line; a phone stacks Type, Statut, search and
+          lot. */}
       <div className="mt-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <SegmentedControl
@@ -794,6 +794,13 @@ export function TransactionsPage() {
           ) : null}
         </div>
         <div className="flex flex-col gap-3 md:ml-auto md:flex-row md:items-center">
+          <Input
+            className="w-full md:w-72"
+            aria-label="Rechercher"
+            value={search}
+            placeholder="Rechercher..."
+            onChange={(event) => setSearch(event.target.value)}
+          />
           <Select
             className="w-full md:w-72"
             aria-label="Filtrer par lot"
@@ -807,13 +814,6 @@ export function TransactionsPage() {
               </option>
             ))}
           </Select>
-          <Input
-            className="w-full md:w-72"
-            aria-label="Rechercher"
-            value={search}
-            placeholder="Rechercher..."
-            onChange={(event) => setSearch(event.target.value)}
-          />
         </div>
       </div>
 
