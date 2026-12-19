@@ -30,7 +30,7 @@ A non-expert user can open « Devis et factures », press « Coût prévu », «
    - Facturé: « Toutes les factures »
    - Payé: « Factures payées »
    - À payer: « Factures impayées ou en attente »
-2. **Six compact pills** (32px high, 14px text): « Tous », « Tous les devis », « Toutes les factures », « Devis à valider », « Factures impayées », « Documents manquants ».
+2. **Six compact pills** (32px high, 14px text): « Tous », « Tous les devis », « Toutes les factures », « Devis en attente », « Factures impayées », « Documents manquants ».
 3. **Toolbar:** lot select (unchanged) and search.
 4. **Total line** above the table, for what is listed.
 
@@ -57,11 +57,11 @@ A non-expert user can open « Devis et factures », press « Coût prévu », «
 6. Pressing a card clears lot and search, marks the card as selected and lists its rows. Pressing it again returns to « Tous ».
 7. Card amounts never change with filters. Lot and search can narrow a selected card's list; only the total line follows.
 8. One view is selected at a time. « Facturé » and « Toutes les factures » are the same view, so selecting either marks both.
-9. The pills are, in this order: « Tous », « Tous les devis », « Toutes les factures », « Devis à valider », « Factures impayées », « Documents manquants ». There is no Type select.
+9. The pills are, in this order: « Tous », « Tous les devis », « Toutes les factures », « Devis en attente », « Factures impayées », « Documents manquants ». There is no Type select.
 10. « Tous les devis » lists every devis whatever its status, rejected included. « Toutes les factures » lists every facture whatever its status.
-11. « Devis à valider » lists devis « En attente » and « À négocier », not « Rejeté » or « Validé ». It replaces the two devis pills, and its unfiltered count equals the Dashboard widget « Devis à confirmer ou à négocier ».
+11. « Devis en attente » lists devis « En attente » and « À négocier », not « Rejeté » or « Validé ». « Devis à négocier » is merged into it, so there is one devis pill for both statuses, and its unfiltered count equals the Dashboard widget « Devis en attente ».
 12. Pill counts reflect the lot and search filters. Pressing a pill keeps both.
-13. The view is kept in the URL (`quick_view`) and survives a reload, the two new pills included. Existing links still work: `unpaid_invoices` and `missing_documents` as today, `quotes_to_confirm` and `quotes_to_negotiate` open « Devis à valider ».
+13. The view is kept in the URL (`quick_view`) and survives a reload, the two new pills included. Existing links still work: `unpaid_invoices` and `missing_documents` as today, `quotes_to_confirm` and `quotes_to_negotiate` open « Devis en attente ».
 
 **Sort, total line, empty states**
 
@@ -74,7 +74,7 @@ A non-expert user can open « Devis et factures », press « Coût prévu », «
 **Dashboard**
 
 19. Each of the four Dashboard cards opens « Devis et factures » on the matching view, by mouse and keyboard. The dashboard capture/export looks unchanged.
-20. The widget « Devis à confirmer ou à négocier » gets « Voir tout », opening « Devis à valider ».
+20. The widget « Devis à confirmer ou à négocier » is renamed « Devis en attente », its empty message with it, and gets « Voir tout », opening the « Devis en attente » view. No screen still uses « Devis à confirmer ou à négocier » or « Devis à négocier » as a title or view name; the status « À négocier » itself stays.
 
 **Visual (checked by a person, at 1280 and 375 px)**
 
@@ -107,7 +107,7 @@ A non-expert user can open « Devis et factures », press « Coût prévu », «
 
 1. §6.6 and §8 say the backend owns financial figures. Exception: the page picks the rows behind each figure and totals the filtered list, provided card amounts come from the backend, the row rules live in one tested module, and §8 records the exception.
 2. Cards do not follow the filters; the total line does.
-3. « À valider » means « En attente » plus « À négocier » devis. Rejected devis are excluded.
+3. « Devis en attente » (what is left to validate) means devis « En attente » plus « À négocier ». Rejected devis are excluded.
 4. The « Factures impayées » pill stays next to the « À payer » card.
 5. No Fournisseur or Date filter.
 6. The Dashboard links are included.
