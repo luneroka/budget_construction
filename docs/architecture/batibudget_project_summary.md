@@ -402,7 +402,7 @@ Documents are uploaded in relation to a transaction, or to a supplier (§5 `supp
 The dashboard uses the central financial engine to provide:
 
 - Coût prévu, Facturé, Payé and À payer (§6.4), with no progress bar;
-- « Facturé par lot »: Payé and À payer stacked per lot, the lots with something invoiced only;
+- « Coût prévu et facturé par lot »: Coût prévu, Payé and À payer side by side per lot, from the financial summary, the lots with a Coût prévu or an invoice only;
 - « Dépenses dans le temps »: Facturé by month, every active invoice;
 - « Répartition par fournisseur »: Facturé per supplier, top 10;
 - the action center: « Factures à payer », the unpaid and on-hold invoices (those of À payer); « Devis en attente », the quotes to confirm or to negotiate; missing documents; supplier documents to renew, the dated documents of the active suppliers assigned to a visible lot of the project, flagged expired or expiring within 30 days on the user's own date (the same rule as the supplier page).

@@ -24,13 +24,13 @@ import { getApiErrorMessage } from '@/api/client'
 import { useProjectLotsQuery } from '@/api/lots'
 import {
   useProjectDashboardFinancialOverviewQuery,
-  useProjectDashboardInvoicedByLotQuery,
   useProjectDashboardMissingDocumentsQuery,
   useProjectDashboardQuotesToFollowUpQuery,
   useProjectDashboardSpendingOverTimeQuery,
   useProjectDashboardSupplierDistributionQuery,
   useProjectDashboardSupplierDocumentsQuery,
   useProjectDashboardUnpaidInvoicesQuery,
+  useProjectFinancialSummaryQuery,
   useProjectsQuery,
 } from '@/api/projects'
 import { useSuppliersQuery } from '@/api/suppliers'
@@ -94,6 +94,9 @@ const CHART_LOAD_ERROR = 'Impossible de charger ce graphique.'
 const kiloEuroTick = (value: unknown) =>
   `${Math.round(Number(value) / 1000)} k€`
 
+// Recharts sorts a tooltip's lines by name; this keeps the bars' order.
+const keepSeriesOrder = () => 0
+
 type DashboardPageProps = {
   includeActionCenter?: boolean
   exportLayout?: boolean
@@ -116,7 +119,7 @@ export function DashboardPage({
     projectId,
     { enabled: true },
   )
-  const invoicedByLotQuery = useProjectDashboardInvoicedByLotQuery(projectId)
+  const financialSummaryQuery = useProjectFinancialSummaryQuery(projectId)
   const supplierDistributionQuery =
     useProjectDashboardSupplierDistributionQuery(projectId)
   const unpaidInvoicesQuery = useProjectDashboardUnpaidInvoicesQuery(
@@ -186,19 +189,25 @@ export function DashboardPage({
       })),
     [spendingOverTimeQuery.data],
   )
-  // The API lists only the lots with something invoiced.
-  const invoicedByLotData = useMemo(
+  // The visible lots with a Coût prévu or an invoice, in their display order.
+  const amountsByLotData = useMemo(
     () =>
-      (invoicedByLotQuery.data ?? []).map((item) => ({
-        ...item,
-        lot_label: lotLabel({
-          code: item.lot_code,
-          designation: item.lot_designation,
-        }),
-        paid_invoice_amount_ttc: decimalToNumber(item.paid_invoice_amount_ttc),
-        to_pay_amount_ttc: decimalToNumber(item.to_pay_amount_ttc),
-      })),
-    [invoicedByLotQuery.data],
+      (financialSummaryQuery.data?.lots ?? [])
+        .map((lot) => ({
+          lot_id: lot.lot_id,
+          lot_code: lot.code,
+          lot_label: lotLabel(lot),
+          planned_cost_ttc: decimalToNumber(lot.planned_cost_ttc),
+          to_pay_amount_ttc: decimalToNumber(lot.to_pay_amount_ttc),
+          paid_invoice_amount_ttc: decimalToNumber(lot.paid_invoice_amount_ttc),
+        }))
+        .filter(
+          (lot) =>
+            lot.planned_cost_ttc !== 0 ||
+            lot.to_pay_amount_ttc !== 0 ||
+            lot.paid_invoice_amount_ttc !== 0,
+        ),
+    [financialSummaryQuery.data],
   )
   const supplierDocumentsToRenew = useMemo(
     () => documentsToRenew(supplierDocumentsQuery.data ?? []),
@@ -223,8 +232,8 @@ export function DashboardPage({
         !financialOverviewQuery.isFetching &&
         !spendingOverTimeQuery.isLoading &&
         !spendingOverTimeQuery.isFetching &&
-        !invoicedByLotQuery.isLoading &&
-        !invoicedByLotQuery.isFetching &&
+        !financialSummaryQuery.isLoading &&
+        !financialSummaryQuery.isFetching &&
         !supplierDistributionQuery.isLoading &&
         !supplierDistributionQuery.isFetching))
 
@@ -266,7 +275,7 @@ export function DashboardPage({
     return card ? quickViewPath(card.view) : undefined
   }
 
-  // A bar of « Facturé par lot » opens its lot.
+  // A bar of the per-lot chart opens its lot.
   function openLot(data: unknown) {
     const lotId = (data as { payload?: { lot_id?: number } }).payload?.lot_id
     if (lotId !== undefined) void navigate(`/lots/${lotId}`)
@@ -349,24 +358,25 @@ export function DashboardPage({
           >
             <div className={exportLayout ? 'col-span-2' : 'xl:col-span-2'}>
               <ChartCard
-                title="Facturé par lot"
-                description="Payé et à payer, pour les lots facturés."
+                title="Coût prévu et facturé par lot"
+                description="Coût prévu, payé et à payer, pour les lots avec un montant."
               >
-                {invoicedByLotQuery.isLoading ? (
+                {financialSummaryQuery.isLoading ? (
                   <DashboardChartSkeleton />
-                ) : invoicedByLotQuery.isError ? (
+                ) : financialSummaryQuery.isError ? (
                   <DashboardLoadError
                     message={CHART_LOAD_ERROR}
-                    onRetry={() => void invoicedByLotQuery.refetch()}
+                    onRetry={() => void financialSummaryQuery.refetch()}
                   />
-                ) : invoicedByLotData.length === 0 ? (
+                ) : amountsByLotData.length === 0 ? (
                   <DashboardChartMessage>
-                    {NO_INVOICE_MESSAGE}
+                    Aucun montant enregistré pour ce projet.
                   </DashboardChartMessage>
                 ) : (
                   <div className="h-80">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={invoicedByLotData}>
+                      {/* A lot's three bars touch. */}
+                      <BarChart data={amountsByLotData} barGap={0}>
                         <CartesianGrid
                           strokeDasharray="3 3"
                           stroke={chartColors.border}
@@ -388,6 +398,7 @@ export function DashboardPage({
                         />
                         <Tooltip
                           formatter={currencyTooltip}
+                          itemSorter={keepSeriesOrder}
                           labelFormatter={(_label, payload) =>
                             (
                               payload?.[0]?.payload as
@@ -395,19 +406,26 @@ export function DashboardPage({
                             )?.lot_label ?? ''
                           }
                         />
-                        <Legend />
+                        <Legend itemSorter={null} />
+                        <Bar
+                          dataKey="planned_cost_ttc"
+                          name="Coût prévu"
+                          fill={chartColors.accent}
+                          radius={[3, 3, 0, 0]}
+                          className="cursor-pointer"
+                          onClick={(data) => openLot(data)}
+                        />
                         <Bar
                           dataKey="paid_invoice_amount_ttc"
                           name="Payé"
-                          stackId="invoiced"
                           fill={chartColors.success}
+                          radius={[3, 3, 0, 0]}
                           className="cursor-pointer"
                           onClick={(data) => openLot(data)}
                         />
                         <Bar
                           dataKey="to_pay_amount_ttc"
                           name="À payer"
-                          stackId="invoiced"
                           fill={chartColors.gold}
                           radius={[3, 3, 0, 0]}
                           className="cursor-pointer"

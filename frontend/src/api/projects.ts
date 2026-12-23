@@ -3,7 +3,6 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { apiDelete, apiGet, apiPatch, apiPost } from './client'
 import type {
   DashboardFinancialOverviewRead,
-  DashboardLotInvoicedRead,
   DashboardSpendingOverTimePointRead,
   DashboardSupplierDistributionRead,
   DashboardSupplierDocumentRead,
@@ -37,14 +36,6 @@ export const projectQueryKeys = {
       'dashboard',
       'charts',
       'spending-over-time',
-    ] as const,
-  dashboardInvoicedByLot: (projectId: number) =>
-    [
-      ...projectQueryKeys.all,
-      projectId,
-      'dashboard',
-      'charts',
-      'invoiced-by-lot',
     ] as const,
   dashboardSupplierDistribution: (projectId: number) =>
     [
@@ -116,14 +107,6 @@ export function getProjectDashboardSpendingOverTime(
 ): Promise<DashboardSpendingOverTimePointRead[]> {
   return apiGet<DashboardSpendingOverTimePointRead[]>(
     `/projects/${projectId}/dashboard/charts/spending-over-time`,
-  )
-}
-
-export function getProjectDashboardInvoicedByLot(
-  projectId: number,
-): Promise<DashboardLotInvoicedRead[]> {
-  return apiGet<DashboardLotInvoicedRead[]>(
-    `/projects/${projectId}/dashboard/charts/invoiced-by-lot`,
   )
 }
 
@@ -255,18 +238,6 @@ export function useProjectDashboardSpendingOverTimeQuery(
     projectId,
     projectQueryKeys.dashboardSpendingOverTime,
     getProjectDashboardSpendingOverTime,
-    options,
-  )
-}
-
-export function useProjectDashboardInvoicedByLotQuery(
-  projectId: number | null,
-  options?: ProjectQueryOptions,
-) {
-  return useProjectScopedQuery(
-    projectId,
-    projectQueryKeys.dashboardInvoicedByLot,
-    getProjectDashboardInvoicedByLot,
     options,
   )
 }
