@@ -232,16 +232,6 @@ export type DashboardSpendingOverTimePointRead = {
   invoiced_amount_ttc: ApiDecimal
 }
 
-/** « Facturé par lot »: the visible lots with something invoiced. */
-export type DashboardLotInvoicedRead = {
-  lot_id: number
-  lot_code: string
-  lot_designation: string
-  invoiced_amount_ttc: ApiDecimal
-  paid_invoice_amount_ttc: ApiDecimal
-  to_pay_amount_ttc: ApiDecimal
-}
-
 export type DashboardSupplierDistributionRead = {
   supplier_id: number | null
   supplier_name: string
